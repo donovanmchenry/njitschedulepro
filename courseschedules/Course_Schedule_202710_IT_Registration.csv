@@ -1,5 +1,5 @@
 Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Delivery Mode,Credits,Info,Comments
-202710,IT 101,Introduction to Information Technology,002,13927,WF,10:00 AM - 11:20 AM,TIER 105,Open,35,30,"Chiusano, Mark S.",Face-To-Face,3,,
+202710,IT 101,Introduction to Information Technology,002,13927,WF,10:00 AM - 11:20 AM,TIER 105,Open,35,31,"Chiusano, Mark S.",Face-To-Face,3,,
 202710,IT 101,Introduction to Information Technology,004,13928,MW,11:30 AM - 12:50 PM,KUPF 106,Open,35,18,"Licciardello, Thomas Rosario",Face-To-Face,3,,
 202710,IT 101,Introduction to Information Technology,102,13929,W,6:00 PM - 8:50 PM,TIER 106,Open,35,6,,Face-To-Face,3,,
 202710,IT 114,Advanced Programming for Information Technology,002,13930,TR,1:00 PM - 2:20 PM,CKB 313,Open,35,35,"Toegel, Matt A.",Face-To-Face,3,,
@@ -51,7 +51,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,IT 230,Computer and Network Security ,102,13963,R,6:00 PM - 8:50 PM,CKB 219,Open,35,35,"Giannoglou, Karl I",Face-To-Face,3,,
 202710,IT 230,COMPUTER SYSTEMS SECURITY - HONORS,HM2,13964,TF,4:00 PM - 5:20 PM,TIER LECT 2,Open,10,0,"Woodruff, Omar Abdullah",Face-To-Face,3,,
 202710,IT 240,Scripting for System Administration,452,13965,,,,Open,43,43,"Vohra, Rosemina A.",Online Newark,3,,
-202710,IT 265,Game Architecture and Design,002,13966,TR,11:30 AM - 12:50 PM,GITC 3200,Open,26,25,"Toegel, Matt A.",Face-To-Face,3,,
+202710,IT 265,Game Architecture and Design,002,13966,TR,11:30 AM - 12:50 PM,GITC 3200,Open,26,26,"Toegel, Matt A.",Face-To-Face,3,,
 202710,IT 265,Game Architecture and Design,004,16053,TR,8:30 AM - 9:50 AM,GITC 3200,Open,26,9,"Truesdell, Erin Jane",Face-To-Face,3,,
 202710,IT 266,Game Modification Development,002,13967,MW,10:00 AM - 11:20 AM,GITC 3200,Open,26,9,"Kehoe, DJ J.",Face-To-Face,3,,
 202710,IT 266,Game Modification Development,004,13968,TR,10:00 AM - 11:20 AM,GITC 3600,Open,26,12,"Kehoe, DJ J.",Face-To-Face,3,,

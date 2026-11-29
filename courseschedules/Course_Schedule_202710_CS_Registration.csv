@@ -1,5 +1,5 @@
 Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Delivery Mode,Credits,Info,Comments
-202710,CS 100,Roadmap to Computing,002,11712,MR,10:00 AM - 11:20 AM,CKB 204,Open,60,42,"Spirollari, Junilda",Face-To-Face,3,,
+202710,CS 100,Roadmap to Computing,002,11712,MR,10:00 AM - 11:20 AM,CKB 204,Open,60,43,"Spirollari, Junilda",Face-To-Face,3,,
 202710,CS 100,Roadmap to Computing,004,11713,MR,8:30 AM - 9:50 AM,CKB 124,Open,43,6,,Face-To-Face,3,,
 202710,CS 100,Roadmap to Computing,006,11714,W,1:00 PM - 2:20 PM,FENS 550,Open,43,10,,Face-To-Face,3,,
 202710,CS 100,Roadmap to Computing,006,11714,F,1:00 PM - 2:20 PM,CKB 217,Open,43,10,,Face-To-Face,3,,
@@ -59,7 +59,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,CS 341,Foundations of Computer Science II,004,11768,TR,11:30 AM - 12:50 PM,FENS 450,Open,55,55,"Kaur, Arashdeep",Face-To-Face,3,,
 202710,CS 341,Foundations of Computer Science II,006,11769,TR,1:00 PM - 2:20 PM,FENS 440,Open,55,33,"Kaur, Arashdeep",Face-To-Face,3,,
 202710,CS 341,FOUND OF COMPUTER SCIENCE II - HONORS,H02,11770,MW,11:30 AM - 12:50 PM,CKB 220,Open,27,13,"Nakayama, Marvin K.",Face-To-Face,3,,
-202710,CS 343,Introduction to Cloud Computing,102,11771,M,6:00 PM - 8:50 PM,WEST LECT 2,Open,43,43,"Ding, Xiaoning",Face-To-Face,3,,
+202710,CS 343,Introduction to Cloud Computing,102,11771,M,6:00 PM - 8:50 PM,WEST LECT 2,Open,43,42,"Ding, Xiaoning",Face-To-Face,3,,
 202710,CS 350,Intro to Computer Systems,002,11772,MW,1:00 PM - 2:20 PM,GITC 1100,Open,100,100,"Sohn, Andrew",Face-To-Face,3,,
 202710,CS 350,Intro to Computer Systems,004,11773,MW,10:00 AM - 11:20 AM,CULM LECT 2,Open,43,43,"Yao, Zhihao",Face-To-Face,3,,
 202710,CS 350,Intro to Computer Systems,006,11774,MR,2:30 PM - 3:50 PM,FENS 440,Open,43,39,"Itani, Abdul-Rahman M.",Face-To-Face,3,,
