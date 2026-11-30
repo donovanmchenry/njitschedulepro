@@ -48,7 +48,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,DS 675,Machine Learning,854,12310,,,,Open,30,8,"Houle, Michael E.",Online Virtual,3,,
 202710,DS 677,Deep Learning,002,12311,WF,10:00 AM - 11:20 AM,CKB 212,Open,30,5,"Wang, Lingxiao",Face-To-Face,3,,
 202710,DS 677,Deep Learning,102,12312,M,6:00 PM - 8:50 PM,CKB 212,Open,25,5,,Face-To-Face,3,,
-202710,DS 677,Deep Learning,852,12313,,,,Open,30,27,,Online Virtual,3,,
+202710,DS 677,Deep Learning,852,12313,,,,Open,30,28,,Online Virtual,3,,
 202710,DS 680,Natural Language Processing,852,12315,,,,Open,30,21,"Islam, Akm Z",Online Virtual,3,,
 202710,DS 681,Deep Learning for Computer Vision,102,12316,R,6:00 PM - 8:50 PM,CKB 212,Open,30,4,"Monogioudis, Pantelis",Hybrid,3,,
 202710,DS 681,Deep Learning for Computer Vision,102,12316,,,,Open,30,4,"Monogioudis, Pantelis",Hybrid,3,,

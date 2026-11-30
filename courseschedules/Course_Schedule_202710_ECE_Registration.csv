@@ -123,7 +123,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,ECE 591,Graduate Co-op Work Experience II,251,12582,,,,Open,19,0,"Wang, Cong",Face-To-Face,1,,
 202710,ECE 592,Graduate Co-op Work Experience III,251,12583,,,,Open,19,0,"Wang, Cong",Face-To-Face,1,,
 202710,ECE 593,Graduate Co-op Work Experience IV,251,12584,,,,Open,19,0,"Wang, Cong",Face-To-Face,0,,
-202710,ECE 601,Linear Systems,852,12585,,,,Open,40,13,"Ge, Hongya",Online Virtual,3,,
+202710,ECE 601,Linear Systems,852,12585,,,,Open,40,14,"Ge, Hongya",Online Virtual,3,,
 202710,ECE 608,Electricity Markets,852,16039,,,,Open,30,11,,Online Virtual,3,,
 202710,ECE 611,Transients in Power Systems,852,12586,,,,Open,30,13,"Gies, Donald D.",Online Virtual,3,,
 202710,ECE 616,Power Electronics,852,12587,,,,Open,50,33,"Yousef, Ahmed",Online Virtual,3,,
