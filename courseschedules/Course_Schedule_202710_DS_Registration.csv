@@ -40,7 +40,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,DS 642,Applications of Parallel Computing,852,16175,,,,Open,30,9,"Bader, David A.",Online Virtual,3,,
 202710,DS 644,Introduction to Big Data,002,12302,F,1:00 PM - 3:50 PM,CKB 222,Open,30,8,"Li, Yajuan",Face-To-Face,3,,
 202710,DS 644,Introduction to Big Data,852,12304,,,,Open,30,30,"Li, Yajuan",Online Virtual,3,,
-202710,DS 644,Introduction to Big Data,854,12305,,,,Open,30,17,"Li, Yajuan",Online Virtual,3,,
+202710,DS 644,Introduction to Big Data,854,12305,,,,Open,30,18,"Li, Yajuan",Online Virtual,3,,
 202710,DS 650,Data Visualization and Interpretation,002,16008,MR,11:30 AM - 12:50 PM,FMH 309,Open,30,3,"Islam, Akm Z",Face-To-Face,3,,
 202710,DS 650,Data Visualization and Interpretation,852,12307,,,,Open,30,30,"Dasgupta, Aritra",Online Virtual,3,,
 202710,DS 675,Machine Learning,002,12308,R,8:30 AM - 11:20 AM,FENS 450,Open,43,6,"Roshan, Usman W.",Face-To-Face,3,,
