@@ -1,5 +1,5 @@
 Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Delivery Mode,Credits,Info,Comments
-202710,IS 117,Introduction to Website Development ,002,13632,MW,11:30 AM - 12:50 PM,TIER 112,Open,35,31,"Chiusano, Mark S.",Face-To-Face,3,,
+202710,IS 117,Introduction to Website Development ,002,13632,MW,11:30 AM - 12:50 PM,TIER 112,Open,35,32,"Chiusano, Mark S.",Face-To-Face,3,,
 202710,IS 117,Introduction to Website Development ,004,13633,TF,1:00 PM - 2:20 PM,TIER 105,Open,35,7,"Ohshiro, Keita",Face-To-Face,3,,
 202710,IS 117,Introduction to Website Development ,008,16085,MW,1:00 PM - 2:20 PM,CKB 120,Open,35,10,"Ohshiro, Keita",Face-To-Face,3,,
 202710,IS 218,Building Web Applications,002,13635,MR,8:30 AM - 9:50 AM,CKB 223,Open,35,25,"Licciardello, Thomas Rosario",Face-To-Face,3,,
@@ -224,7 +224,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,IS 776,IS Research Study,581,13850,,,,Open,19,0,"Nakayama, Marvin K.",Face-To-Face,3,,
 202710,IS 776,IS Research Study,588,13851,,,,Open,19,0,"Deek, Fadi",Face-To-Face,3,,
 202710,IS 776,IS Research Study,592,13852,,,,Open,19,0,"Lee, Sooyeon",Face-To-Face,3,,
-202710,IS 776,IS Research Study,594,13853,,,,Open,19,0,"Pradhan, Alisha",Face-To-Face,3,,
+202710,IS 776,IS Research Study,594,13853,,,,Open,19,1,"Pradhan, Alisha",Face-To-Face,3,,
 202710,IS 776,IS Research Study,596,13854,,,,Open,19,0,"Malkin, Nathan",Face-To-Face,3,,
 202710,IS 776,IS Research Study,599,13855,,,,Open,19,0,"Zhang, Lei",Face-To-Face,3,,
 202710,IS 776,IS Research Study,604,13856,,,,Open,19,0,"Oria, Vincent",Face-To-Face,3,,
