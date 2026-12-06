@@ -1,6 +1,6 @@
 Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Delivery Mode,Credits,Info,Comments
-202710,IT 101,Introduction to Information Technology,002,13927,WF,10:00 AM - 11:20 AM,TIER 105,Open,35,33,"Chiusano, Mark S.",Face-To-Face,3,,
-202710,IT 101,Introduction to Information Technology,004,13928,MW,11:30 AM - 12:50 PM,KUPF 106,Open,35,20,"Licciardello, Thomas Rosario",Face-To-Face,3,,
+202710,IT 101,Introduction to Information Technology,002,13927,WF,10:00 AM - 11:20 AM,TIER 105,Open,35,32,"Chiusano, Mark S.",Face-To-Face,3,,
+202710,IT 101,Introduction to Information Technology,004,13928,MW,11:30 AM - 12:50 PM,KUPF 106,Open,35,21,"Licciardello, Thomas Rosario",Face-To-Face,3,,
 202710,IT 101,Introduction to Information Technology,102,13929,W,6:00 PM - 8:50 PM,TIER 106,Open,35,10,,Face-To-Face,3,,
 202710,IT 114,Advanced Programming for Information Technology,002,13930,TR,1:00 PM - 2:20 PM,CKB 313,Open,35,35,"Toegel, Matt A.",Face-To-Face,3,,
 202710,IT 114,Advanced Programming for Information Technology,004,13931,TR,4:00 PM - 5:20 PM,GITC 3600,Open,35,6,"Halper, Michael H.",Face-To-Face,3,,
@@ -12,7 +12,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,IT 120,Introduction to Network Technology,008,13937,TF,2:30 PM - 3:50 PM,GITC 1202,Open,30,30,"Tolboom, Ryan",Face-To-Face,3,,
 202710,IT 120,Introduction to Network Technology,010,13938,MR,2:30 PM - 3:50 PM,GITC 1202,Open,30,7,,Face-To-Face,3,,
 202710,IT 120,Introduction to Network Technology,102,13939,T,6:00 PM - 8:50 PM,GITC 1202,Open,30,9,,Face-To-Face,3,,
-202710,IT 120,Introduction to Network Technology,104,13940,M,6:00 PM - 8:50 PM,GITC 1202,Open,30,7,,Face-To-Face,3,,
+202710,IT 120,Introduction to Network Technology,104,13940,M,6:00 PM - 8:50 PM,GITC 1202,Open,30,8,,Face-To-Face,3,,
 202710,IT 201,Information Design Techniques,002,13941,M,1:00 PM - 2:20 PM,GITC 3200,Open,26,26,"Sequeira, Marc T.",Hybrid,3,,
 202710,IT 201,Information Design Techniques,002,13941,,,,Open,26,26,"Sequeira, Marc T.",Hybrid,3,,
 202710,IT 201,Information Design Techniques,004,13942,M,2:30 PM - 3:50 PM,GITC 3200,Open,26,16,"Sequeira, Marc T.",Hybrid,3,,
