@@ -1,5 +1,5 @@
 Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Delivery Mode,Credits,Info,Comments
-202710,EVSC 125,Fundamentals of Environmental Sciences,002,13111,MW,1:00 PM - 2:20 PM,FMH 404,Open,35,34,,Face-To-Face,3,,
+202710,EVSC 125,Fundamentals of Environmental Sciences,002,13111,MW,1:00 PM - 2:20 PM,FMH 404,Open,35,35,,Face-To-Face,3,,
 202710,EVSC 325,Energy and Environment,102,13112,R,6:00 PM - 8:50 PM,CKB 314,Open,25,5,"Meng, Xianyang",Face-To-Face,3,,
 202710,EVSC 340,Environmental Health and Safety,452,13113,,,,Open,30,27,,Online Newark,3,,
 202710,EVSC 375,Environmental Biology,102,13114,W,6:00 PM - 8:50 PM,ME 219,Open,25,12,"Qiu, Zeyuan",Face-To-Face,3,,
@@ -162,7 +162,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,EVSC 792B,Pre-Doctoral Research,143,13272,,,,Open,19,0,"Li, Mengyan",Face-To-Face,3,,
 202710,EVSC 792B,Pre-Doctoral Research,144,13273,,,,Open,19,0,"Zhang, Lijie",Face-To-Face,3,,
 202710,EVSC 792B,Pre-Doctoral Research,148,13274,,,,Open,19,0,"Mitra, Somenath",Face-To-Face,3,,
-202710,EVSC 792B,Pre-Doctoral Research,151,13275,,,,Open,19,0,"Warner, Genoa R.",Face-To-Face,3,,
+202710,EVSC 792B,Pre-Doctoral Research,151,13275,,,,Open,19,1,"Warner, Genoa R.",Face-To-Face,3,,
 202710,EVSC 792B,Pre-Doctoral Research,152,13276,,,,Open,19,0,"Zhang, Yuanwei",Face-To-Face,3,,
 202710,EVSC 792B,Pre-Doctoral Research,156,13277,,,,Open,19,0,"Farinas, Edgardo T.",Face-To-Face,3,,
 202710,EVSC 792B,Pre-Doctoral Research,158,13278,,,,Open,19,0,"Khalizov, Alexei",Face-To-Face,3,,
