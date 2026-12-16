@@ -1,5 +1,5 @@
-Last Updated: 2026-12-15T17:37:28.868137
+Last Updated: 2026-12-16T09:01:53.458471
 Term: 202710
-Sections: 5905
+Sections: 5929
 Subjects: 82
 Update Method: NJIT public registration search API
