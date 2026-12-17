@@ -29,7 +29,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,ENE 725,Independent Study I,214,12939,,,,Open,19,0,"Ding, Yuan",Face-To-Face,3,,
 202710,ENE 725,Independent Study I,218,12940,,,,Open,19,0,"Venkatesan, Arjun",Face-To-Face,3,,
 202710,ENE 726,Independent Study II,181,12941,,,,Open,19,0,"Pennock, William H.",Face-To-Face,3,,
-202710,ENE 726,Independent Study II,182,12942,,,,Open,19,1,"Boufadel, Michel",Face-To-Face,3,,
+202710,ENE 726,Independent Study II,182,12942,,,,Open,19,2,"Boufadel, Michel",Face-To-Face,3,,
 202710,ENE 726,Independent Study II,197,12943,,,,Open,19,0,"Olenik, Thomas J.",Face-To-Face,3,,
 202710,ENE 726,Independent Study II,198,12944,,,,Open,19,1,"Zhang, Wen",Face-To-Face,3,,
 202710,ENE 726,Independent Study II,211,12945,,,,Open,19,0,"Marhaba, Taha F.",Face-To-Face,3,,
