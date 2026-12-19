@@ -144,7 +144,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,ECE 671,Wind Plant Project Financing,852,16050,,,,Open,30,2,"Sabatino, Edoardo Francesco",Online Virtual,3,,
 202710,ECE 673,Random Signal and Data Analysis,102,12596,R,6:00 PM - 8:50 PM,KUPF 105,Open,30,6,"Abdi, Ali",Face-To-Face,3,,
 202710,ECE 690,Computer Systems Architecture,102,12597,R,6:00 PM - 8:50 PM,FENS 540,Open,30,8,"Liu, Qing",Face-To-Face,3,,
-202710,ECE 692,Embedded Computing Systems,102,12598,M,6:00 PM - 8:50 PM,KUPF 211,Open,30,17,"Walker-Soler, Jean P.",Face-To-Face,3,,
+202710,ECE 692,Embedded Computing Systems,102,12598,M,6:00 PM - 8:50 PM,KUPF 211,Open,30,16,"Walker-Soler, Jean P.",Face-To-Face,3,,
 202710,ECE 698,ST: Decision-Making in Complex Systems,002,16217,TR,2:30 PM - 3:50 PM,CKB 320,Open,30,0,"Sridhar, Anirudh",Face-To-Face,3,,
 202710,ECE 700B,Master's Project,230,12602,,,,Open,19,0,"Netto, Marcos",Face-To-Face,3,,
 202710,ECE 700B,Master's Project,240,12603,,,,Open,19,0,"Akansu, Ali N.",Face-To-Face,3,,
