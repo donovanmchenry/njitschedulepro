@@ -1,5 +1,5 @@
 Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Delivery Mode,Credits,Info,Comments
-202710,CE 100,Introduction to Civil Engineering,002,10742,R,4:00 PM - 5:55 PM,COLT 416,Open,45,45,"Golon, Frank L.",Face-To-Face,1,,
+202710,CE 100,Introduction to Civil Engineering,002,10742,R,4:00 PM - 5:55 PM,COLT 416,Open,45,44,"Golon, Frank L.",Face-To-Face,1,,
 202710,CE 100,Introduction to Civil Engineering,004,10743,M,10:00 AM - 12:05 PM,COLT 416,Open,45,39,"Golon, Frank L.",Face-To-Face,1,,
 202710,CE 100,Introduction to Civil Engineering,006,10744,T,1:00 PM - 3:05 PM,COLT 416,Open,45,41,"Golon, Frank L.",Face-To-Face,1,,
 202710,CE 101,CE Computer Aided Design,002,10745,R,3:15 PM - 5:20 PM,FENS 160,Open,40,40,"Santos, Stephanie R.",Hybrid,1,,
@@ -43,9 +43,9 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,CE 342,Geology,102,10776,T,6:00 PM - 8:50 PM,COLT 416,Open,24,24,"Riegel, Matthew D.",Face-To-Face,3,,
 202710,CE 350,Transportation Engineering,102,10777,M,6:00 PM - 8:50 PM,FENS 540,Open,35,35,"Dimitrijevic, Branislav",Face-To-Face,3,,
 202710,CE 350,Transportation Engineering,104,10778,R,6:00 PM - 8:50 PM,KUPF 117,Open,35,29,"Besenski, Dejan",Face-To-Face,3,,
-202710,CE 350,Transportation Engineering,106,15853,T,6:00 PM - 8:50 PM,CULM 111,Open,30,26,"Lee, Joyoung",Face-To-Face,3,,
+202710,CE 350,Transportation Engineering,106,15853,T,6:00 PM - 8:50 PM,CULM 111,Open,30,27,"Lee, Joyoung",Face-To-Face,3,,
 202710,CE 350,TRANSPORTATION ENGR - HONORS,HM2,10779,M,6:00 PM - 8:50 PM,FENS 540,Open,5,0,"Dimitrijevic, Branislav",Face-To-Face,3,,
-202710,CE 360,Civil Engineering  Materials,002,10780,MW,10:00 AM - 11:20 AM,TIER LECT 1,Open,55,49,"Adams, Matthew P.",Face-To-Face,2,,
+202710,CE 360,Civil Engineering  Materials,002,10780,MW,10:00 AM - 11:20 AM,TIER LECT 1,Open,55,50,"Adams, Matthew P.",Face-To-Face,2,,
 202710,CE 360,Civil Engineering  Materials,102,10781,T,6:00 PM - 8:50 PM,KUPF 107,Open,43,43,"Korayem, Marwa",Face-To-Face,2,,
 202710,CE 419,Emerging Construction Technologies,102,10782,R,6:00 PM - 8:50 PM,TIER 105,Open,20,20,"Borges Rodrigues, Patrick",Face-To-Face,3,,
 202710,CE 431,Construction Materials Lab ,002,16009,M,1:00 PM - 3:50 PM,COLT 422,Open,24,24,"Golon, Frank L.",Face-To-Face,1,,
