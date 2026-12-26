@@ -58,7 +58,7 @@ Term,Course,Title,Section,CRN,Days,Times,Location,Status,Max,Now,Instructor,Deli
 202710,ENGR 310,Co-op Work Experience I,270,13060,,,,Open,19,0,,Face-To-Face,12,,
 202710,ENGR 310,Co-op Work Experience I,292,16132,,,,Open,19,2,,Face-To-Face,12,,
 202710,ENGR 310,Co-op Work Experience I,400,13061,,,,Open,19,7,"Abdou, George",Face-To-Face,12,,
-202710,ENGR 320,Prototyping Essentials,002,13062,TR,8:30 AM - 10:35 AM,GITC 1222,Open,25,25,"Visakay, Alexander Gregory",Face-To-Face,3,,
+202710,ENGR 320,Prototyping Essentials,002,13062,TR,8:30 AM - 10:35 AM,GITC 1222,Open,25,24,"Visakay, Alexander Gregory",Face-To-Face,3,,
 202710,ENGR 320,Prototyping Essentials,004,13063,TR,12:15 PM - 2:20 PM,GITC 1222,Open,25,25,"Brateris, Daniel J.",Face-To-Face,3,,
 202710,ENGR 320,Prototyping Essentials,104,13064,T,4:30 PM - 8:25 PM,GITC 1222,Open,25,25,,Face-To-Face,3,,
 202710,ENGR 321,Applied Additive Manufacturing,102,15998,W,6:00 PM - 10:05 PM,GITC 1222,Open,15,15,"Budd, Oliver",Face-To-Face,3,,
