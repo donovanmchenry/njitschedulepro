@@ -39,7 +39,7 @@ std::string client(const Request& request) {
     const auto headers = request.get_header_value_count("X-Forwarded-For");
     if (trusted == "1" && headers > 0) {
         // Render appends the visitor address. Ignore earlier, caller-supplied hops.
-        const auto forwarded = request.get_header_value("X-Forwarded-For", headers - 1);
+        const auto forwarded = request.get_header_value("X-Forwarded-For", "", headers - 1);
         const auto comma = forwarded.rfind(',');
         const std::string address(scheduler::trim(std::string_view(forwarded).substr(
             comma == std::string::npos ? 0 : comma + 1)));
