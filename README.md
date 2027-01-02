@@ -4,7 +4,7 @@ A production-ready course schedule generator for NJIT students that uses advance
 
 ## Features
 
-- **Smart Schedule Generation**: Advanced backtracking solver generates all feasible schedules
+- **Smart Schedule Generation** with ranked results for course, availability, and credit constraints
 - **Natural-Language Planning**: Turn a plain-English description into reviewed schedule constraints
 - **Flexible Constraints**: Set unavailable time blocks, credit limits, and preferences
 - **Strict Availability Enforcement**: Ensures no conflicts with unavailable time blocks
@@ -58,6 +58,7 @@ A production-ready course schedule generator for NJIT students that uses advance
 - Node.js 18+
 - pnpm 8+
 - Poetry (Python package manager)
+- A C++20 compiler for the scheduler package
 
 #### Backend Setup
 
@@ -68,7 +69,7 @@ A production-ready course schedule generator for NJIT students that uses advance
 
 2. **Install dependencies**
    ```bash
-   poetry install
+   poetry install --no-root
    ```
 
 3. **Run the development server**
@@ -80,6 +81,21 @@ A production-ready course schedule generator for NJIT students that uses advance
    ```bash
    poetry run pytest
    ```
+
+#### Build the C++20 solver directly
+
+Poetry builds the solver package during installation, including on Render and in the API image. To work on the C++ library directly, run these commands from `api/`.
+
+```bash
+poetry run python -m pip install -r native/requirements-build.txt
+poetry run cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
+poetry run cmake --build build/native --parallel 2
+poetry run ctest --test-dir build/native --output-on-failure
+poetry run cmake --install build/native --prefix .
+poetry run pytest
+```
+
+`SOLVE_ENGINE=auto` uses the native module when it is installed. Set `SOLVE_ENGINE=python` to use the reference solver or `SOLVE_ENGINE=native` to require the module. The `/solve` response reports the engine that evaluated the request.
 
 #### Frontend Setup
 
@@ -167,7 +183,7 @@ requirements, unavailable times, and preferences, then apply it to the same cont
 
 ### 4. Generate Schedules
 - Click "Generate Schedules" to run the solver
-- View all feasible schedules ranked by quality
+- View the highest-ranked schedules found by the search
 - Schedules are sorted by minimal gaps and preferences
 
 ### 5. Review & Export
@@ -221,24 +237,27 @@ Export schedule as CSV
 
 ### Constraint Solver
 
-The solver uses **backtracking with intelligent pruning**:
+Python filters only the sections for requested courses and requirement groups, then passes compact section IDs and scoring inputs to C++ through pybind11. The native solver tries courses with the fewest available sections first, checks time overlaps with 64-bit occupancy masks, and uses the remaining courses' minimum and maximum credits to prune impossible branches. A bounded heap retains the highest-ranked distinct schedules.
 
-1. **Pre-filtering**: Apply status, delivery, instructor, campus filters
-2. **Ordering**: Process courses with fewest valid sections first (fail-fast)
-3. **Backtracking**: Recursively try each section for each course
-4. **Conflict Detection**: Check for time overlaps between meetings
-5. **Availability Check**: Strict validation against unavailable blocks (no tolerance)
-6. **Credit Validation**: Ensure total credits meet min/max requirements
-7. **Deduplication**: Remove duplicate schedules by CRN signature
+The native solver can explore up to 100,000 section and elective choices per request. A completed native search returns the best schedules under the scoring rules. If it reaches the search limit, `/solve` returns the best results found so far with `search_complete: false`. The Python reference also limits how many valid schedules it will score. Its completion flag is false when it stops at either limit.
 
 ### Scoring & Ranking
 
-Schedules are scored (lower is better) based on:
+Lower scores rank higher. The score accounts for gaps between classes, instructor preferences, open seats, delivery and time preferences, and a CRN tie-break.
 
-1. **Primary**: Time gaps between classes (heavily weighted)
-2. **Secondary**: Instructor preferences
-3. **Tertiary**: Open seat availability
-4. **Tie-break**: Deterministic by CRN sum
+### Solver benchmarks
+
+Run `poetry run python -m scripts.benchmark_solver` from `api/` after building the native module. The script compares full-catalog Python, scoped Python, C++ with Python's candidate limit, and C++ with its standard search. It reports p50 and p95 solver and cache-miss API latency, search work, best scores, and peak process memory. The API measurements use an in-process HTTP client with rate limiting disabled and include response serialization.
+
+These solver p95 results use 35 measured runs per workload on an arm64 Mac with Python 3.14 and the checked-in Spring 2027 catalog.
+
+| Workload | Full-catalog Python | Scoped Python | C++ ranked search |
+|---|---:|---:|---:|
+| Four required courses | 5.11 ms | 1.43 ms | 0.48 ms |
+| Two required courses plus two electives | 4.97 ms | 1.52 ms | 1.38 ms |
+| Synthetic impossible credit limit | 7.07 ms | 6.96 ms | 0.07 ms |
+
+The native search completed both catalog workloads and found lower scores than the capped Python search. For the synthetic workload, credit bounds rejected the request before visiting any of the 10,000 possible schedules.
 
 ## Project Structure
 

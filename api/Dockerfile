@@ -1,27 +1,28 @@
-FROM python:3.11-slim
+FROM python:3.11-slim AS base
+
+RUN apt-get update && apt-get install --no-install-recommends -y libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS dependencies
 
 WORKDIR /app
+RUN apt-get update && apt-get install --no-install-recommends -y g++ \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/njit-venv && python -m pip install --no-cache-dir poetry
+ENV VIRTUAL_ENV=/opt/njit-venv
+ENV PATH="/opt/njit-venv/bin:${PATH}"
+COPY pyproject.toml poetry.lock ./
+COPY native ./native
+RUN poetry install --only main --no-interaction --no-ansi --no-root
 
-# Install poetry
-RUN pip install poetry
+FROM base
 
-# Copy dependency files
-COPY pyproject.toml poetry.lock* ./
-
-# Install dependencies
-RUN poetry config virtualenvs.create false \
-    && poetry install --only main --no-interaction --no-ansi --no-root
-
-# Copy application code
+WORKDIR /app
+ENV PATH="/opt/njit-venv/bin:${PATH}"
+COPY --from=dependencies /opt/njit-venv/ /opt/njit-venv/
 COPY app ./app
 COPY data ./data
 
-# Note: courseschedules directory should be mounted as a volume in docker-compose
-# For production (Render/Railway), courseschedules should be in the repo root
-# and will be copied during the build process
-
-# Expose port
+# Mount the catalog at /app/courseschedules when using Docker Compose.
 EXPOSE 8000
-
-# Run the application
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

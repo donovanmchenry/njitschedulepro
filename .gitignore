@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+api/app/_native_solver*.so
 .Python
 env/
 venv/

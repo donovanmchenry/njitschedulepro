@@ -17,6 +17,7 @@ anthropic = "^1.0.0"
 python-dotenv = "^1.0.0"
 httpx = "^0.26.0"
 redis = "^6.0.0"
+njit-schedule-native = { path = "native" }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.4"

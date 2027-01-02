@@ -732,6 +732,20 @@ files = [
 ]
 
 [[package]]
+name = "njit-schedule-native"
+version = "0.1.0"
+description = "Native constraint solver for NJIT Schedule Pro"
+optional = false
+python-versions = ">=3.11,<4"
+groups = ["main"]
+files = []
+develop = false
+
+[package.source]
+type = "directory"
+url = "native"
+
+[[package]]
 name = "numpy"
 version = "2.3.4"
 description = "Fundamental package for array computing in Python"
@@ -1769,4 +1783,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "e77f7bfb66240617f5ec22afe6ea24dc8639ecfcdd59313243ac47d8bc98d9e3"
+content-hash = "3ea7fb97c8536be94c096075dfbe96c0b364a9f7a476d6208f7c7b343a324766"

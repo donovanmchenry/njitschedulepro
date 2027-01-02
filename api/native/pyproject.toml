@@ -1,0 +1,15 @@
+[build-system]
+requires = ["scikit-build-core==0.11.6", "pybind11==3.1.0", "cmake==4.5.2"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "njit-schedule-native"
+version = "0.1.0"
+description = "Native constraint solver for NJIT Schedule Pro"
+requires-python = ">=3.11,<4"
+
+[tool.scikit-build]
+cmake.build-type = "Release"
+cmake.args = ["-DBUILD_TESTING=OFF", "-DSCHEDULER_INSTALL_DIR=njit_schedule_native"]
+build.tool-args = ["-j2"]
+wheel.packages = []

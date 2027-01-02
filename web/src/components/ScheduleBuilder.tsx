@@ -68,6 +68,7 @@ export function ScheduleBuilder() {
 
   const [error, setError] = useState<string | null>(null);
   const [noResultsHints, setNoResultsHints] = useState<string[] | null>(null);
+  const [searchComplete, setSearchComplete] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('generated');
   const [selectedBookmark, setSelectedBookmark] = useState<{
     schedule: Schedule;
@@ -150,6 +151,7 @@ export function ScheduleBuilder() {
     setIsLoading(true);
     setError(null);
     setNoResultsHints(null);
+    setSearchComplete(true);
 
     const request: SolveRequest = {
       term: catalogTerm,
@@ -178,6 +180,7 @@ export function ScheduleBuilder() {
 
       const data = await response.json();
       setSchedules(data.schedules || []);
+      setSearchComplete(data.search_complete !== false);
 
       if (data.schedules.length === 0) {
         const hints: string[] = [];
@@ -240,7 +243,15 @@ export function ScheduleBuilder() {
               <Notice tone="error">{error}</Notice>
             )}
 
-            {noResultsHints && schedules.length === 0 && (
+            {!searchComplete && (
+              <Notice tone="warning">
+                {schedules.length
+                  ? 'The search reached its limit. More schedules may be available.'
+                  : 'The search reached its limit before finding a schedule. Try narrowing the course choices or changing your filters.'}
+              </Notice>
+            )}
+
+            {searchComplete && noResultsHints && schedules.length === 0 && (
               <Notice tone="warning">
                 <p className="mb-1 font-semibold">No schedules found</p>
                 <ul className="space-y-1 text-xs">

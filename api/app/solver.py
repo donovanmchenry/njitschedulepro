@@ -21,6 +21,12 @@ DAY_OFFSETS = {
     DayOfWeek.SUNDAY: 8640,
 }
 
+PREFERRED_TIME_WINDOWS = {
+    "morning": (0, 720),
+    "afternoon": (720, 1020),
+    "evening": (1020, 1440),
+}
+
 
 def _time_range_mask(day: DayOfWeek, start_min: int, end_min: int) -> int:
     duration = max(0, end_min - start_min)
@@ -60,6 +66,9 @@ class ScheduleSolver:
         offerings_by_course: Dict[str, List[Offering]] | None = None,
         offerings_by_crn: Dict[str, Offering] | None = None,
         offering_masks: Dict[str, int] | None = None,
+        *,
+        scope_catalog: bool = True,
+        node_budget: int | None = None,
     ):
         """
         Initialize solver with catalog and request.
@@ -73,18 +82,30 @@ class ScheduleSolver:
         self.results: List[Schedule] = []
         self.seen_signatures: Set[frozenset] = set()
         self.max_candidates = max(request.max_results * 4, 200)
-        self.offering_masks = offering_masks or build_offering_masks(catalog)
+        self.node_budget = node_budget
+        self.nodes_visited = 0
+        self.search_complete = True
+        self.offering_masks = (
+            build_offering_masks(catalog) if offering_masks is None else offering_masks
+        )
+        relevant_courses = set(request.required_course_keys).union(
+            *(group.eligible_course_keys for group in request.course_choice_groups)
+        )
 
         # Copy precomputed catalog indexes so per-request filtering cannot mutate shared state.
         if offerings_by_course is None:
             grouped: Dict[str, List[Offering]] = defaultdict(list)
             for offering in catalog:
-                grouped[offering.course_key].append(offering)
+                if not scope_catalog or offering.course_key in relevant_courses:
+                    grouped[offering.course_key].append(offering)
             self.offerings_by_course = dict(grouped)
         else:
+            course_keys = relevant_courses if scope_catalog else offerings_by_course
             self.offerings_by_course = {
-                course_key: list(offerings)
-                for course_key, offerings in offerings_by_course.items()
+                course_key: offerings_by_course[course_key]
+                if scope_catalog else list(offerings_by_course[course_key])
+                for course_key in course_keys
+                if course_key in offerings_by_course
             }
 
         self.unavailable_mask = 0
@@ -98,10 +119,6 @@ class ScheduleSolver:
             for crn in request.required_crns:
                 if crn in crn_map:
                     self.required_crn_offerings.append(crn_map[crn])
-                    # Remove course_key from required_course_keys if CRN is specified
-                    # This prevents double-selection of the same course
-                    offering = crn_map[crn]
-                    # We'll handle this in the solve method
 
         # Pre-filter offerings
         self._prefilter_offerings()
@@ -183,23 +200,18 @@ class ScheduleSolver:
 
             self.offerings_by_course[course_key] = filtered
 
-    def solve(self) -> List[Schedule]:
-        """
-        Generate all valid schedules up to max_results.
-
-        Returns:
-            List of Schedule objects, sorted by score (lower is better)
-        """
+    def prepare_required_courses(self) -> list[str] | None:
+        """Validate pinned sections and return the remaining required course keys."""
         # Validate required CRNs don't conflict with each other or unavailable times
         for i, offering1 in enumerate(self.required_crn_offerings):
             # Check for conflicts with other required CRNs
             for offering2 in self.required_crn_offerings[i + 1 :]:
                 if offering1.overlaps_with(offering2):
-                    return []  # Required CRNs conflict with each other
+                    return None
 
             # Check for availability conflicts
             if self._conflicts_with_availability(offering1):
-                return []  # Required CRN conflicts with unavailable times
+                return None
 
         # Remove courses from required_course_keys if their CRN is specified
         required_crn_course_keys = {o.course_key for o in self.required_crn_offerings}
@@ -217,11 +229,18 @@ class ScheduleSolver:
         for course_key in required_courses:
             if not self.offerings_by_course.get(course_key):
                 # No valid offerings for this course
-                return []
+                return None
+        return required_courses
+
+    def solve(self) -> List[Schedule]:
+        """Return schedules from the candidates evaluated by the Python search."""
+        required_courses = self.prepare_required_courses()
+        if required_courses is None:
+            return []
 
         # Choose courses for requirement groups before selecting sections. Exact courses and
         # pinned CRNs cannot also satisfy a choice group unless that behavior is added explicitly.
-        used_course_keys = required_crn_course_keys | set(required_courses)
+        used_course_keys = {o.course_key for o in self.required_crn_offerings} | set(required_courses)
         groups = sorted(
             self.request.course_choice_groups,
             key=lambda group: len(group.eligible_course_keys),
@@ -239,6 +258,13 @@ class ScheduleSolver:
 
         return self.results[: self.request.max_results]
 
+    def _visit_node(self) -> bool:
+        if self.node_budget is not None and self.nodes_visited >= self.node_budget:
+            self.search_complete = False
+            return False
+        self.nodes_visited += 1
+        return True
+
     def _choose_group_courses(
         self,
         groups,
@@ -248,7 +274,7 @@ class ScheduleSolver:
         required_courses: List[str],
     ):
         """Choose distinct current-term courses for each requirement group."""
-        if len(self.results) >= self.max_candidates:
+        if not self.search_complete:
             return
 
         if group_idx >= len(groups):
@@ -281,6 +307,8 @@ class ScheduleSolver:
             return
 
         for selected in combinations(eligible, group.choose):
+            if not self._visit_node():
+                return
             selected_set = set(selected)
             self._choose_group_courses(
                 groups,
@@ -289,7 +317,7 @@ class ScheduleSolver:
                 chosen_course_keys + list(selected),
                 required_courses,
             )
-            if len(self.results) >= self.max_candidates:
+            if not self.search_complete:
                 return
 
     def _backtrack(
@@ -307,7 +335,7 @@ class ScheduleSolver:
             course_idx: Current course index being processed
             current_schedule: Current partial schedule
         """
-        if len(self.results) >= self.max_candidates:
+        if not self.search_complete:
             return
 
         # Base case: all courses scheduled
@@ -337,6 +365,8 @@ class ScheduleSolver:
                 score=score,
             )
             self.results.append(schedule)
+            if len(self.results) >= self.max_candidates:
+                self.search_complete = False
 
             return
 
@@ -345,6 +375,8 @@ class ScheduleSolver:
         offerings = self.offerings_by_course.get(course_key, [])
 
         for offering in offerings:
+            if not self._visit_node():
+                return
             offering_mask = self.offering_masks.get(offering.crn, 0)
             if occupied_mask & offering_mask:
                 continue
@@ -358,7 +390,7 @@ class ScheduleSolver:
                 occupied_mask | offering_mask,
             )
             current_schedule.pop()
-            if len(self.results) >= self.max_candidates:
+            if not self.search_complete:
                 return
 
     def _has_conflict(self, offering: Offering, schedule: List[Offering]) -> bool:
@@ -432,12 +464,7 @@ class ScheduleSolver:
         # Soft time preference. Penalize only the portion of a meeting outside the window.
         preferred_time = self.request.filters.preferred_time
         if preferred_time:
-            preferred_windows = {
-                "morning": (0, 720),
-                "afternoon": (720, 1020),
-                "evening": (1020, 1440),
-            }
-            window_start, window_end = preferred_windows[preferred_time]
+            window_start, window_end = PREFERRED_TIME_WINDOWS[preferred_time]
             outside_minutes = 0
             for offering in schedule:
                 for meeting in offering.meetings:

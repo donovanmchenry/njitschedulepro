@@ -200,3 +200,5 @@ class SolveResponse(BaseModel):
     count: int
     catalog_course_count: int
     catalog_section_count: int
+    search_complete: bool = True
+    engine: Literal["native", "python"] = "python"

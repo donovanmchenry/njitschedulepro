@@ -43,7 +43,8 @@ from app.shared_rate_limiter import (
     get_usage_stats,
     record_ai_tokens,
 )
-from app.solver import build_offering_masks, solve_schedules
+from app.solver import build_offering_masks
+from app.solver_engine import solve_ranked_schedules
 from app.terms import schedule_term_dates
 
 load_dotenv()
@@ -128,6 +129,8 @@ _catalog_subject_etags: Dict[str, str] = {}
 _solve_cache = AsyncTTLCache[SolveResponse](max_entries=64, ttl_seconds=300)
 _ai_cache = AsyncTTLCache[AIParseResponse](max_entries=256, ttl_seconds=3600)
 _solve_semaphore = asyncio.Semaphore(max(1, int(os.getenv("SOLVE_CONCURRENCY", "1"))))
+_solve_catalog_generation = 0
+_solve_engine = os.getenv("SOLVE_ENGINE", "auto")
 
 # Prerequisites cache: normalized course_key → prereq text or None
 _prereqs_cache: Dict[str, Optional[str]] = {}
@@ -156,6 +159,7 @@ def _rebuild_catalog_indexes() -> None:
     global catalog_by_course, catalog_by_crn, catalog_offering_masks, catalog_course_summaries
     global catalog_version, _catalog_index_bytes, _catalog_index_etag
     global _catalog_subject_bytes, _catalog_subject_etags
+    global _solve_catalog_generation
 
     by_course: dict[str, list[Offering]] = defaultdict(list)
     by_crn: dict[str, Offering] = {}
@@ -215,6 +219,7 @@ def _rebuild_catalog_indexes() -> None:
     _catalog_subject_etags = subject_etags
     catalog_metadata["version"] = version
     catalog_metadata["terms"] = terms
+    _solve_catalog_generation += 1
 
 
 def _catalog_cache_headers(etag: str) -> dict[str, str]:
@@ -268,6 +273,7 @@ async def root():
         "catalog_loaded": len(catalog) > 0,
         "catalog_size": len(catalog),
         "catalog_terms": catalog_metadata.get("terms", []),
+        "revision": os.getenv("RENDER_GIT_COMMIT"),
         "rate_limiting": limiter_health,
     }
 
@@ -332,14 +338,15 @@ async def ingest_csv(file: UploadFile = File(...)):
         # Normalize
         new_offerings = normalize_csv(temp_path)
 
-        # Add to catalog (with deduplication by CRN)
+        # Publish a new catalog so in-flight solves keep their original snapshot.
         existing_crns = {o.crn for o in catalog}
-        added = 0
+        additions = []
         for offering in new_offerings:
             if offering.crn not in existing_crns:
-                catalog.append(offering)
+                additions.append(offering)
                 existing_crns.add(offering.crn)
-                added += 1
+        catalog = [*catalog, *additions]
+        added = len(additions)
 
         catalog_metadata = {
             "updated_at": datetime.now().isoformat(),
@@ -525,8 +532,13 @@ async def solve(request_body: SolveRequest, request: Request, response: Response
             status_code=400, detail=f"Required CRNs not found in catalog: {', '.join(missing_crns)}"
         )
 
+    # Keep the validated catalog and its indexes together across cache and queue awaits.
+    solve_catalog = catalog
+    solve_courses = catalog_by_course
+    solve_crns = catalog_by_crn
+    solve_masks = catalog_offering_masks
     cache_key = hashlib.sha256(
-        f"{catalog_version}:{request_body.model_dump_json()}".encode()
+        f"{_solve_catalog_generation}:{request_body.model_dump_json()}".encode()
     ).hexdigest()
     # Large custom API responses are deliberately not retained on the 512 MB instance.
     should_cache = request_body.max_results <= 100
@@ -544,30 +556,37 @@ async def solve(request_body: SolveRequest, request: Request, response: Response
             response.headers["X-Schedule-Cache"] = "HIT"
             response.headers["Server-Timing"] = "solve;dur=0;desc=cache-hit-after-wait"
             return cached
-        schedules = await run_in_threadpool(
-            solve_schedules,
-            catalog,
+        search = await run_in_threadpool(
+            solve_ranked_schedules,
+            solve_catalog,
             request_body,
-            catalog_by_course,
-            catalog_by_crn,
-            catalog_offering_masks,
+            solve_courses,
+            solve_crns,
+            solve_masks,
+            engine=_solve_engine,
         )
     duration_ms = (_time.perf_counter() - started) * 1000
     result = SolveResponse(
-        schedules=schedules,
-        count=len(schedules),
-        catalog_course_count=len(catalog_by_course),
-        catalog_section_count=len(catalog),
+        schedules=search.schedules,
+        count=len(search.schedules),
+        catalog_course_count=len(solve_courses),
+        catalog_section_count=len(solve_catalog),
+        search_complete=search.search_complete,
+        engine=search.engine,
     )
     if should_cache:
         await _solve_cache.set(cache_key, result)
     response.headers["X-Schedule-Cache"] = "MISS"
     response.headers["Server-Timing"] = f"solve;dur={duration_ms:.1f}"
     logger.info(
-        "schedule_solve duration_ms=%.1f results=%s requested_results=%s cache=miss",
+        "schedule_solve duration_ms=%.1f results=%s requested_results=%s "
+        "engine=%s nodes=%s complete=%s cache=miss",
         duration_ms,
-        len(schedules),
+        result.count,
         request_body.max_results,
+        search.engine,
+        search.nodes_visited,
+        search.search_complete,
     )
     return result
 
