@@ -56,7 +56,8 @@ jobs:
             --volume "$PWD/courseschedules:/app/courseschedules:ro" \
             njit-schedule-native:ci
           trap 'docker logs njit-native-ci; docker rm --force njit-native-ci' EXIT
-          curl --fail --silent --show-error --retry 20 --retry-connrefused http://127.0.0.1:18000/ready
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            --max-time 3 http://127.0.0.1:18000/ready
           curl --fail --silent --show-error http://127.0.0.1:18000/ \
             | jq -e '.runtime == "cpp" and .catalog_loaded'
           curl --fail --silent --show-error --header 'Content-Type: application/json' \
