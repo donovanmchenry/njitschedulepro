@@ -34,3 +34,32 @@ jobs:
         run: |
           poetry run python -c 'from njit_schedule_native import _native_solver'
           poetry run pytest
+      - name: Build the standalone C++ API
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev zlib1g-dev libicu-dev libxml2-dev
+          cmake -S native -B build/service -DCMAKE_BUILD_TYPE=Release -DSCHEDULER_BUILD_PYTHON=OFF -DSCHEDULER_BUILD_SERVICE=ON
+          cmake --build build/service --parallel 2
+          ctest --test-dir build/service --output-on-failure
+      - name: Verify native HTTP, Redis, and scraper behavior
+        run: poetry run pytest tests/test_native_service.py
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke-test the production image
+        run: |
+          docker build -t njit-schedule-native:ci api
+          docker run --detach --name njit-native-ci \
+            --publish 127.0.0.1:18000:8000 \
+            --env NJIT_REMOTE_CATALOG=0 \
+            --volume "$PWD/courseschedules:/app/courseschedules:ro" \
+            njit-schedule-native:ci
+          trap 'docker logs njit-native-ci; docker rm --force njit-native-ci' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused http://127.0.0.1:18000/ready
+          curl --fail --silent --show-error http://127.0.0.1:18000/ \
+            | jq -e '.runtime == "cpp" and .catalog_loaded'
+          curl --fail --silent --show-error --header 'Content-Type: application/json' \
+            --data '{"term":"202710","required_course_keys":["CS 113","MATH 111"],"max_results":50}' \
+            http://127.0.0.1:18000/solve \
+            | jq -e '.engine == "native" and .search_complete and .count > 0'

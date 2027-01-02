@@ -2,16 +2,12 @@ services:
   # Backend API
   - type: web
     name: njit-schedule-pro-api
-    runtime: python
+    runtime: docker
     region: oregon
     plan: 0.5c-512mb
-    buildCommand: "cd api && pip install poetry && poetry install --only main --no-root"
-    startCommand: "cd api && poetry run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: ./api
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.0
-      - key: PYTHONUNBUFFERED
-        value: 1
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: ANTHROPIC_MODEL
@@ -24,7 +20,7 @@ services:
       - key: SOLVE_CONCURRENCY
         value: 1
     autoDeploy: true
-    healthCheckPath: /
+    healthCheckPath: /ready
 
   - type: keyvalue
     name: njit-schedule-pro-rate-limits

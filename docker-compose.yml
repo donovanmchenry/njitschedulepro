@@ -10,7 +10,6 @@ services:
     volumes:
       - ./courseschedules:/app/courseschedules:ro
     environment:
-      - PYTHONUNBUFFERED=1
       - RELOAD_SECRET=${RELOAD_SECRET:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-haiku-4-5-20251001}

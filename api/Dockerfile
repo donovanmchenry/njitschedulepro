@@ -1,28 +1,26 @@
-FROM python:3.11-slim AS base
-
-RUN apt-get update && apt-get install --no-install-recommends -y libstdc++6 \
+FROM debian:bookworm-slim AS build
+RUN apt-get update && apt-get install --no-install-recommends -y \
+    build-essential cmake ca-certificates libcurl4-openssl-dev libssl-dev \
+    zlib1g-dev libicu-dev libxml2-dev \
     && rm -rf /var/lib/apt/lists/*
 
-FROM base AS dependencies
-
-WORKDIR /app
-RUN apt-get update && apt-get install --no-install-recommends -y g++ \
-    && rm -rf /var/lib/apt/lists/*
-RUN python -m venv /opt/njit-venv && python -m pip install --no-cache-dir poetry
-ENV VIRTUAL_ENV=/opt/njit-venv
-ENV PATH="/opt/njit-venv/bin:${PATH}"
-COPY pyproject.toml poetry.lock ./
+WORKDIR /build
 COPY native ./native
-RUN poetry install --only main --no-interaction --no-ansi --no-root
+RUN cmake -S native -B out -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    -DSCHEDULER_BUILD_PYTHON=OFF -DSCHEDULER_BUILD_SERVICE=ON -DBUILD_TESTING=OFF \
+    && cmake --build out --parallel 2 \
+    && cmake --install out --prefix /opt/njit
 
-FROM base
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install --no-install-recommends -y \
+    ca-certificates libstdc++6 libcurl4 libssl3 zlib1g libicu72 libxml2 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ENV PATH="/opt/njit-venv/bin:${PATH}"
-COPY --from=dependencies /opt/njit-venv/ /opt/njit-venv/
-COPY app ./app
+COPY --from=build /opt/njit/bin/ /usr/local/bin/
 COPY data ./data
-
-# Mount the catalog at /app/courseschedules when using Docker Compose.
+ENV NJIT_DATA_DIR=/app/data
+ENV NJIT_CATALOG_DIR=/app/courseschedules
+USER 65532:65532
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["njit_schedule_api"]

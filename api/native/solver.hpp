@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -12,18 +13,35 @@ using CourseId = std::size_t;
 
 constexpr int minutes_per_day = 1440;
 constexpr int minutes_per_week = 7 * minutes_per_day;
+constexpr int word_bits = 64;
 
 // Both endpoints are minute offsets into the week. The end is exclusive.
 using Meeting = std::array<int, 2>;
+using WeekMask = std::array<std::uint64_t, (minutes_per_week + word_bits - 1) / word_bits>;
+
+struct Word {
+    std::size_t index;
+    std::uint64_t mask;
+};
+
+WeekMask meeting_mask(const std::vector<Meeting>& meetings);
 
 struct Section {
     std::vector<Meeting> meetings;
+    std::vector<Word> words;
     double credits;
-    double instructor_bonus;
     double seats;
-    double delivery_bonus;
-    double outside_minutes;
     int crn_remainder;
+
+    Section(std::vector<Meeting> meetings, double credits, double seats, int crn_remainder);
+    bool overlaps(const WeekMask& occupied) const;
+};
+
+struct Candidate {
+    SectionId id;
+    int instructor_bonus = 0;
+    int delivery_bonus = 0;
+    int outside_minutes = 0;
 };
 
 struct ChoiceGroup {
@@ -32,10 +50,9 @@ struct ChoiceGroup {
 };
 
 struct Request {
-    std::vector<Section> sections;
-    std::vector<std::vector<SectionId>> courses;
+    std::vector<std::vector<Candidate>> courses;
     std::vector<CourseId> required;
-    std::vector<SectionId> pinned;
+    std::vector<Candidate> pinned;
     std::vector<ChoiceGroup> groups;
     std::optional<double> min_credits;
     std::optional<double> max_credits;
@@ -58,6 +75,6 @@ struct Result {
     bool complete = true;
 };
 
-Result solve(const Request& request);
+Result solve(const std::vector<Section>& sections, const Request& request);
 
 }  // namespace scheduler

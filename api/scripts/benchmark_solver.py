@@ -89,9 +89,9 @@ async def measure(mode, catalog_dir, repeats):
         transport=httpx.ASGITransport(app=main.app), base_url="http://benchmark"
     ) as client:
         for label, catalog, request in workloads(catalog_dir):
-            main.catalog = catalog
-            main.catalog_metadata = {}
-            main._rebuild_catalog_indexes()
+            rebuild_started = perf_counter_ns()
+            main._rebuild_catalog_indexes(catalog, {})
+            rebuild_ms = (perf_counter_ns() - rebuild_started) / 1_000_000
             args = (
                 catalog,
                 request,
@@ -103,7 +103,7 @@ async def measure(mode, catalog_dir, repeats):
             solver_times, api_times = [], []
             for run in range(repeats + 5):
                 started = perf_counter_ns()
-                result = solve(*args, engine=engine)
+                result = solve(*args, engine=engine, native_catalog=main.catalog_native_index)
                 solver_ms = (perf_counter_ns() - started) / 1_000_000
 
                 await main._solve_cache.clear()
@@ -124,6 +124,7 @@ async def measure(mode, catalog_dir, repeats):
                     "workload": label,
                     "solver": latencies(solver_times),
                     "api": latencies(api_times),
+                    "rebuild_ms": rebuild_ms,
                     "nodes": result.nodes_visited,
                     "complete": result.search_complete,
                     "results": len(result.schedules),
@@ -152,9 +153,9 @@ def main_cli():
     print(f"{platform.system()} {platform.machine()}, Python {platform.python_version()}")
     print(f"{options.runs} timed calls per workload and mode after 5 warmups. Latencies are in ms.")
     print(
-        "| Workload | Engine | Solver p50 / p95 | API p50 / p95 | Nodes | Complete | Best score |"
+        "| Workload | Engine | Solver p50 / p95 | API p50 / p95 | Catalog rebuild | Nodes | Complete | Best score |"
     )
-    print("|---|---|---:|---:|---:|---|---:|")
+    print("|---|---|---:|---:|---:|---:|---|---:|")
     peaks = {}
     for mode in MODES:
         raw = subprocess.check_output(
@@ -178,7 +179,7 @@ def main_cli():
             best = f"{row['best_score']:.3f}" if row["best_score"] is not None else "—"
             print(
                 f"| {row['workload']} | {mode} | {solver['p50']:.3f} / {solver['p95']:.3f} | "
-                f"{api['p50']:.3f} / {api['p95']:.3f} | {row['nodes']:,} | "
+                f"{api['p50']:.3f} / {api['p95']:.3f} | {row['rebuild_ms']:.1f} | {row['nodes']:,} | "
                 f"{'yes' if row['complete'] else 'no'} | {best} |"
             )
     print("Peak worker RSS (MiB), including catalog loading and HTTP stack:")

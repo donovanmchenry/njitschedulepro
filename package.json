@@ -8,7 +8,7 @@
     "web"
   ],
   "scripts": {
-    "build:catalog": "python3 scripts/build_catalog_assets.py",
+    "build:catalog": "pnpm --filter njit-schedule-pro-api build && api/build/service/service/njit_catalog_scraper --from-csv --term 202710 --catalog-dir courseschedules --assets-dir web/public/catalog",
     "dev": "pnpm --parallel --filter njit-schedule-pro-api --filter njit-schedule-pro-web dev",
     "build": "pnpm --filter njit-schedule-pro-api build && pnpm --filter njit-schedule-pro-web build",
     "test": "pnpm --filter njit-schedule-pro-api test && pnpm --filter njit-schedule-pro-web test",

@@ -16,12 +16,9 @@ A production-ready course schedule generator for NJIT students that uses advance
 
 ## Architecture
 
-### Backend (FastAPI + Python)
-- **Data Normalization**: Robust CSV parsing with support for various NJIT formats
-- **Constraint Solver**: Backtracking algorithm with intelligent pruning
-- **AI Intent Pipeline**: Strict model output, deterministic catalog resolution, and a review gate
-- **RESTful API**: Clean API endpoints for catalog, solving, and export
-- **Type Safety**: Full pydantic models for validation
+### Backend (C++20)
+
+The standalone HTTP service handles catalog ingestion and lookup, schedule solving, Redis rate limits, Anthropic requests, professor ratings, prerequisites, sharing, and ICS and CSV exports. It keeps a read-only catalog snapshot for each in-flight request. FastAPI remains available as a compatibility reference for tests and benchmarks.
 
 ### Frontend (Next.js 14 + TypeScript)
 - **Modern Stack**: React 18, TypeScript, Tailwind CSS
@@ -54,48 +51,32 @@ A production-ready course schedule generator for NJIT students that uses advance
 ### Local Development
 
 #### Prerequisites
-- Python 3.11+
-- Node.js 18+
-- pnpm 8+
-- Poetry (Python package manager)
-- A C++20 compiler for the scheduler package
 
-#### Backend Setup
+- A C++20 compiler, CMake 3.19 or later, libcurl, OpenSSL, zlib, ICU, and libxml2
+- Node.js 20.9 or later and pnpm for the frontend
+- Python 3.11 or later and Poetry for the reference implementation and comparison tests
 
-1. **Navigate to the API directory**
-   ```bash
-   cd api
-   ```
+#### Backend setup
 
-2. **Install dependencies**
-   ```bash
-   poetry install --no-root
-   ```
+On Debian, the native build dependencies are `build-essential cmake libcurl4-openssl-dev libssl-dev zlib1g-dev libicu-dev libxml2-dev`. On macOS with Homebrew, install `cmake openssl@3 icu4c` and use the system curl, zlib, and libxml2.
 
-3. **Run the development server**
-   ```bash
-   poetry run uvicorn app.main:app --reload --port 8000
-   ```
-
-4. **Run tests**
-   ```bash
-   poetry run pytest
-   ```
-
-#### Build the C++20 solver directly
-
-Poetry builds the solver package during installation, including on Render and in the API image. To work on the C++ library directly, run these commands from `api/`.
+From `api/`, run the standalone backend.
 
 ```bash
-poetry run python -m pip install -r native/requirements-build.txt
-poetry run cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
-poetry run cmake --build build/native --parallel 2
-poetry run ctest --test-dir build/native --output-on-failure
-poetry run cmake --install build/native --prefix .
-poetry run pytest
+pnpm run dev
 ```
 
-`SOLVE_ENGINE=auto` uses the native module when it is installed. Set `SOLVE_ENGINE=python` to use the reference solver or `SOLVE_ENGINE=native` to require the module. The `/solve` response reports the engine that evaluated the request.
+If CMake does not find your Homebrew libraries, pass their roots during configure.
+
+```bash
+cmake -S native -B build/service -DCMAKE_BUILD_TYPE=Release \
+  -DSCHEDULER_BUILD_SERVICE=ON -DSCHEDULER_BUILD_PYTHON=OFF \
+  -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" -DICU_ROOT="$(brew --prefix icu4c)"
+cmake --build build/service --parallel 2
+pnpm run start
+```
+
+Use `NJIT_REMOTE_CATALOG=0` to load catalog data from disk in an offline session. `NJIT_CATALOG_DIR` overrides the catalog path. To start the FastAPI reference locally, run `poetry install --no-root` followed by `poetry run uvicorn app.main:app --port 8000`.
 
 #### Frontend Setup
 
@@ -237,7 +218,7 @@ Export schedule as CSV
 
 ### Constraint Solver
 
-Python filters only the sections for requested courses and requirement groups, then passes compact section IDs and scoring inputs to C++ through pybind11. The native solver tries courses with the fewest available sections first, checks time overlaps with 64-bit occupancy masks, and uses the remaining courses' minimum and maximum credits to prune impossible branches. A bounded heap retains the highest-ranked distinct schedules.
+Each catalog refresh builds a read-only C++ index of courses, CRNs, and section metadata, with weekly occupancy masks and time preferences precomputed. Each request uses the native snapshot directly. C++ filters sections for the requested courses and requirement groups, tries the courses with the fewest available sections first, and uses the remaining courses' minimum and maximum credits to prune impossible branches. A bounded heap retains the highest-ranked distinct schedules. The HTTP service serializes returned section IDs using the catalog snapshot held by the request.
 
 The native solver can explore up to 100,000 section and elective choices per request. A completed native search returns the best schedules under the scoring rules. If it reaches the search limit, `/solve` returns the best results found so far with `search_complete: false`. The Python reference also limits how many valid schedules it will score. Its completion flag is false when it stops at either limit.
 
@@ -247,34 +228,46 @@ Lower scores rank higher. The score accounts for gaps between classes, instructo
 
 ### Solver benchmarks
 
-Run `poetry run python -m scripts.benchmark_solver` from `api/` after building the native module. The script compares full-catalog Python, scoped Python, C++ with Python's candidate limit, and C++ with its standard search. It reports p50 and p95 solver and cache-miss API latency, search work, best scores, and peak process memory. The API measurements use an in-process HTTP client with rate limiting disabled and include response serialization.
+Run `poetry run python -m scripts.benchmark_solver` from `api/` after installing the native module. The script compares full-catalog Python, scoped Python, indexed C++ with Python's candidate limit, and indexed C++ with its standard search. It reports p50 and p95 solver and cache-miss API latency, catalog rebuild time, search work, best scores, and peak process memory. The API measurements use an in-process HTTP client with rate limiting disabled and include response serialization.
 
-These solver p95 results use 35 measured runs per workload on an arm64 Mac with Python 3.14 and the checked-in Spring 2027 catalog.
+These local results compare the previous C++ solver, which prepared inputs in Python for every request, with the indexed solver. Each mode ran 35 timed requests per workload on an arm64 Mac with Python 3.14 and the checked-in Spring 2027 catalog.
 
-| Workload | Full-catalog Python | Scoped Python | C++ ranked search |
-|---|---:|---:|---:|
-| Four required courses | 5.11 ms | 1.43 ms | 0.48 ms |
-| Two required courses plus two electives | 4.97 ms | 1.52 ms | 1.38 ms |
-| Synthetic impossible credit limit | 7.07 ms | 6.96 ms | 0.07 ms |
+| Workload | Solver p50, previous → indexed | Cache-miss API p50, previous → indexed |
+|---|---:|---:|
+| Four required courses | 0.353 → 0.261 ms | 1.955 → 1.911 ms |
+| Two required courses plus two electives | 1.004 → 0.874 ms | 2.645 → 2.533 ms |
+| Synthetic impossible credit limit | 0.052 → 0.007 ms | 0.692 → 0.657 ms |
 
-The native search completed both catalog workloads and found lower scores than the capped Python search. For the synthetic workload, credit bounds rejected the request before visiting any of the 10,000 possible schedules.
+The previous and indexed solvers returned the same ranked schedules and visited the same number of search nodes in each workload. For the synthetic workload, both rejected the request before visiting any of the 10,000 possible schedules.
+
+### HTTP benchmark
+
+Run `poetry run python -m scripts.benchmark_native_api` from `api/` after building the standalone service and installing the Python reference dependencies. It starts both implementations on loopback, repeats the same three workloads with cache misses, and checks the complete ranked responses for equality.
+
+In a 35-run local comparison on the Spring 2027 catalog, the C++ HTTP service returned the same schedules as FastAPI. Times include the HTTP round trip over loopback.
+
+| Workload | Median, FastAPI → C++ | p95, FastAPI → C++ |
+|---|---:|---:|
+| Four required courses | 1.943 → 0.886 ms | 2.308 → 1.871 ms |
+| Two required courses plus two electives | 2.696 → 1.532 ms | 4.612 → 1.885 ms |
+| Synthetic impossible credit limit | 0.778 → 0.337 ms | 0.905 → 0.430 ms |
+
+Median CSV normalization time for the 5,744-section catalog fell from 204 ms to 37 ms. The C++ importer matched the Python reference field for field on the checked-in Spring and Fall catalogs and the newer Spring export.
+
+### Catalog refresh
+
+The `njit_catalog_scraper` executable downloads and validates every NJIT Banner results page before writing registration CSVs. Use `--assets-dir` to publish the builder's static catalog and compressed API snapshot in the same run. Pass `--from-csv` to rebuild assets from existing CSVs without a network request. The scheduled workflow uses the C++ executable for both semesters.
 
 ## Project Structure
 
 ```
 njitschedulepro/
-├── api/                      # FastAPI backend
-│   ├── app/
-│   │   ├── ai_parser.py     # Strict AI intent extraction
-│   │   ├── intent.py        # Requirement resolution and conflict checks
-│   │   ├── main.py          # FastAPI app and endpoints
-│   │   ├── models.py        # Pydantic data models
-│   │   ├── normalizer.py    # CSV parsing and normalization
-│   │   ├── solver.py        # Constraint solver
-│   │   └── ics_export.py    # ICS calendar generation
-│   ├── tests/               # Unit tests
-│   ├── evals/               # Adversarial AI cases and latest results
-│   ├── pyproject.toml       # Python dependencies
+├── api/                      # Backend and catalog tools
+│   ├── native/               # C++ solver, indexes, and ingestion
+│   │   └── service/         # HTTP API, integrations, and registration scraper
+│   ├── app/                  # FastAPI compatibility reference
+│   ├── data/                 # API schema and academic requirements
+│   ├── tests/                # Reference and native HTTP tests
 │   └── Dockerfile
 ├── web/                      # Next.js frontend
 │   ├── src/
@@ -295,8 +288,8 @@ njitschedulepro/
 ### Backend Tests
 ```bash
 cd api
+ctest --test-dir build/service --output-on-failure
 poetry run pytest
-poetry run pytest --cov=app --cov-report=html
 ```
 
 ### Frontend Tests
@@ -320,7 +313,9 @@ docker compose up -d
 ### Environment Variables
 
 #### API
-- `PYTHONUNBUFFERED=1` - Enable Python output buffering
+- `PORT` sets the listening port. It defaults to `8000`.
+- `NJIT_CATALOG_DIR` and `NJIT_DATA_DIR` override the catalog and runtime data paths.
+- `TRUST_PROXY=1` enables the client address appended by a trusted reverse proxy. Render enables this by default. Leave it unset outside Render when clients can connect directly.
 - `ANTHROPIC_API_KEY` - Server-side key used by the AI schedule assistant
 - `ANTHROPIC_MODEL` - Optional model override (defaults to `claude-haiku-4-5-20251001`)
 - `REDIS_URL` - Redis/Valkey connection used for atomic shared rate limits in production

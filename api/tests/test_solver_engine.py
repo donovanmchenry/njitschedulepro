@@ -7,8 +7,9 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from fastapi import HTTPException
 
-from app import main, solver_engine
+from app import main, solver, solver_engine
 from app.models import (
     AvailabilityBlock,
     CourseChoiceGroup,
@@ -18,10 +19,11 @@ from app.models import (
     Offering,
     ScheduleFilters,
     SolveRequest,
+    Status,
 )
 from app.performance import AsyncTTLCache
 from app.solver import ScheduleSolver, build_offering_masks
-from app.solver_engine import _native_solver, solve_ranked_schedules
+from app.solver_engine import _native_solver, build_native_catalog, solve_ranked_schedules
 
 requires_native = pytest.mark.skipif(_native_solver is None, reason="Native extension is not built")
 
@@ -84,6 +86,27 @@ def test_missing_native_module_uses_python_in_auto_mode(monkeypatch):
     assert result.engine == "python" and len(result.schedules) == 1
     with pytest.raises(RuntimeError, match="has not been built"):
         solve_ranked_schedules([], request, engine="native")
+
+
+def test_reference_masks_are_cached_only_for_requested_sections(monkeypatch):
+    offerings = [section(1, "CS 100"), section(2, "CS 200")]
+    by_crn = {offering.crn: offering for offering in offerings}
+    masks = solver.OfferingMasks(by_crn)
+    computed = []
+
+    def compute(offering):
+        computed.append(offering.crn)
+        return 0
+
+    monkeypatch.setattr(solver, "_offering_mask", compute)
+    request = SolveRequest(required_course_keys=["CS 100"])
+    by_course = {offering.course_key: [offering] for offering in offerings}
+    for _ in range(2):
+        result = solve_ranked_schedules(
+            offerings, request, by_course, by_crn, masks, engine="python"
+        )
+        assert [offering.crn for offering in result.schedules[0].offerings] == ["1"]
+    assert computed == ["1"]
 
 
 @requires_native
@@ -174,9 +197,70 @@ def test_native_legacy_cap_and_complete_search_rankings():
 def test_native_preserves_legacy_fractional_credit_behavior():
     catalog = [section(1, "CS 100", credits=3.01)]
     request = SolveRequest(required_course_keys=["CS 100"], max_credits=3.01)
-    result = solve_ranked_schedules(catalog, request, engine="native")
+    result = solve_ranked_schedules(
+        catalog, request, engine="native", native_catalog=build_native_catalog(catalog)
+    )
     assert result.engine == "python"
     assert result.schedules[0].total_credits == 3.01
+
+
+@requires_native
+def test_native_catalog_matches_filters_without_python_preparation(monkeypatch):
+    day = DayOfWeek.MONDAY
+    catalog = [
+        section(1, "CS 100", [(day, 540, 600)], instructor="Élodie"),
+        section(2, "CS 100", [(day, 540, 600)], instructor="Ðora"),
+        section(3, "CS 100", [(day, 550, 600)], status=Status.CLOSED),
+        section(4, "CS 100", [(day, 539, 600)]),
+        section(5, "CS 100", [(day, 540, 601)]),
+        section(6, "CS 100", [(DayOfWeek.SUNDAY, 540, 600)]),
+        section(7, "CS 100", [(day, 540, 600)], delivery=DeliveryMode.ONLINE),
+        section(8, "CS 100", []),
+        section(9, "CS 100", [(day, 540, 600)]),
+        section(10, "CS 100", [(day, 540, 600)]),
+        section(11, "CS 200", [(day, 600, 660)], instructor="Élodie", status=Status.CLOSED),
+    ]
+    catalog[8].meetings[0].location = "Newark Extension"
+    catalog[9].section = "H01"
+    request = SolveRequest(
+        required_course_keys=["CS 100", "CS 200"],
+        required_crns=["11"],
+        unavailable=[AvailabilityBlock(day=DayOfWeek.SUNDAY, start_min=500, end_min=620)],
+        preferred_professors={"CS 200": ["ÉLODIE"]},
+        filters=ScheduleFilters(
+            status=[Status.OPEN, Status.OPEN],
+            delivery=[DeliveryMode.IN_PERSON],
+            campus_include=["NEWARK"],
+            campus_exclude=["extension"],
+            avoid_instructors=["ÐORA"],
+            prefer_instructors=["ÉLODIE"],
+            earliest_start=540,
+            latest_end=600,
+            include_honors=False,
+        ),
+        max_results=10,
+    )
+    expected = signature(ScheduleSolver(catalog, request).solve())
+    snapshot = build_native_catalog(catalog)
+
+    def unexpected_python(*_args, **_kwargs):
+        pytest.fail("A supported indexed search should not prepare or filter its catalog in Python")
+
+    monkeypatch.setattr(solver_engine, "ScheduleSolver", unexpected_python)
+    monkeypatch.setattr(solver_engine, "build_native_catalog", unexpected_python)
+    result = solve_ranked_schedules(catalog, request, engine="native", native_catalog=snapshot)
+    assert result.engine == "native" and result.search_complete
+    assert signature(result.schedules) == expected
+    assert [sorted(crns) for crns, _, _ in expected] == [["1", "11"], ["11", "8"]]
+
+
+@requires_native
+def test_native_catalog_preserves_zero_length_pinned_overlap():
+    day = DayOfWeek.MONDAY
+    catalog = [section(1, "CS 100", [(day, 540, 600)]), section(2, "CS 200", [(day, 580, 580)])]
+    request = SolveRequest(required_crns=["1", "2"])
+    result = solve_ranked_schedules(catalog, request, engine="native")
+    assert result.engine == "native" and result.search_complete and not result.schedules
 
 
 @pytest.mark.asyncio
@@ -217,15 +301,18 @@ async def test_solve_endpoint_reports_budget_exhaustion_and_retains_cached_resul
 
 
 @pytest.mark.asyncio
-async def test_catalog_refresh_does_not_mix_validation_and_queued_solve(monkeypatch):
+@pytest.mark.parametrize("engine", ["python", pytest.param("native", marks=requires_native)])
+async def test_catalog_refresh_does_not_mix_validation_and_queued_solve(monkeypatch, engine):
     old = section(1, "CS 100")
     new = section(2, "CS 100")
 
     def publish(offering, generation):
-        monkeypatch.setattr(main, "catalog", [offering])
+        catalog = [offering]
+        monkeypatch.setattr(main, "catalog", catalog)
         monkeypatch.setattr(main, "catalog_by_course", {offering.course_key: [offering]})
         monkeypatch.setattr(main, "catalog_by_crn", {offering.crn: offering})
-        monkeypatch.setattr(main, "catalog_offering_masks", build_offering_masks([offering]))
+        monkeypatch.setattr(main, "catalog_offering_masks", build_offering_masks(catalog))
+        monkeypatch.setattr(main, "catalog_native_index", build_native_catalog(catalog))
         monkeypatch.setattr(main, "_solve_catalog_generation", generation)
 
     queued = asyncio.Event()
@@ -240,7 +327,7 @@ async def test_catalog_refresh_does_not_mix_validation_and_queued_solve(monkeypa
     monkeypatch.setattr(cache, "get", signal_cache_check)
     monkeypatch.setattr(main, "_solve_cache", cache)
     monkeypatch.setattr(main, "_solve_semaphore", semaphore)
-    monkeypatch.setattr(main, "_solve_engine", "python")
+    monkeypatch.setattr(main, "_solve_engine", engine)
     monkeypatch.setattr(main, "acquire_solve_request", AsyncMock())
     publish(old, 1)
     request = {"required_course_keys": ["CS 100"], "max_results": 1}
@@ -258,4 +345,27 @@ async def test_catalog_refresh_does_not_mix_validation_and_queued_solve(monkeypa
 
     assert original.json()["schedules"][0]["offerings"][0]["crn"] == old.crn
     assert current.json()["schedules"][0]["offerings"][0]["crn"] == new.crn
+    assert original.json()["engine"] == current.json()["engine"] == engine
     assert current.headers["X-Schedule-Cache"] == "MISS"
+
+
+@pytest.mark.asyncio
+async def test_failed_native_index_rebuild_preserves_published_catalog(monkeypatch):
+    old_catalog = [section(1, "CS 100")]
+    old_index = build_native_catalog(old_catalog)
+    monkeypatch.setattr(main, "catalog", old_catalog)
+    monkeypatch.setattr(main, "catalog_native_index", old_index)
+    monkeypatch.setattr(main, "_solve_engine", "auto")
+    monkeypatch.setattr(main, "download_catalog", AsyncMock(return_value=[section(2, "CS 200")]))
+    monkeypatch.delenv("RELOAD_SECRET", raising=False)
+
+    def fail_to_build(_):
+        raise RuntimeError("index unavailable")
+
+    monkeypatch.setattr(main, "build_native_catalog", fail_to_build)
+    with pytest.raises(HTTPException) as failed:
+        await main.reload_catalog(x_reload_secret=None, revision="main")
+
+    assert failed.value.status_code == 503
+    assert main.catalog is old_catalog
+    assert main.catalog_native_index is old_index

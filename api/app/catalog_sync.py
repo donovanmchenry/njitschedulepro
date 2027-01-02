@@ -1,24 +1,18 @@
 """Load the same immutable catalog revision that the frontend pipeline published."""
 
-import gzip
 import asyncio
+import gzip
 import re
-import tempfile
-from pathlib import Path
 
 import httpx
 
 from app.models import Offering
-from app.normalizer import normalize_multiple_csvs
+from app.normalizer import normalize_catalog_bytes
 from app.terms import SPRING_2027_TERM
 
 
 def normalize_snapshot(payload: bytes) -> list[Offering]:
-    contents = gzip.decompress(payload)
-    with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / 'catalog.csv'
-        path.write_bytes(contents)
-        offerings = normalize_multiple_csvs([str(path)])
+    offerings, _ = normalize_catalog_bytes(gzip.decompress(payload))
     if not offerings or {item.term for item in offerings} != {SPRING_2027_TERM}:
         raise ValueError('Downloaded catalog is empty or contains an unexpected semester')
     return offerings

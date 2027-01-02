@@ -1,6 +1,8 @@
 """Constraint-based schedule solver using backtracking."""
 
 from collections import defaultdict
+from collections.abc import Iterator, Mapping
+from functools import cache
 from itertools import combinations
 from typing import Dict, List, Set, Tuple
 
@@ -47,6 +49,23 @@ def build_offering_masks(catalog: List[Offering]) -> Dict[str, int]:
     return {offering.crn: _offering_mask(offering) for offering in catalog}
 
 
+class OfferingMasks(Mapping[str, int]):
+    """Cache Python conflict masks on first use within a catalog version."""
+
+    def __init__(self, offerings_by_crn: Mapping[str, Offering]):
+        self._offerings = offerings_by_crn
+        self._lookup = cache(lambda crn: _offering_mask(offerings_by_crn[crn]))
+
+    def __getitem__(self, crn: str) -> int:
+        return self._lookup(crn)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._offerings)
+
+    def __len__(self) -> int:
+        return len(self._offerings)
+
+
 class ScheduleSolver:
     """
     Backtracking solver for generating valid course schedules.
@@ -65,7 +84,7 @@ class ScheduleSolver:
         request: SolveRequest,
         offerings_by_course: Dict[str, List[Offering]] | None = None,
         offerings_by_crn: Dict[str, Offering] | None = None,
-        offering_masks: Dict[str, int] | None = None,
+        offering_masks: Mapping[str, int] | None = None,
         *,
         scope_catalog: bool = True,
         node_budget: int | None = None,
@@ -85,9 +104,8 @@ class ScheduleSolver:
         self.node_budget = node_budget
         self.nodes_visited = 0
         self.search_complete = True
-        self.offering_masks = (
-            build_offering_masks(catalog) if offering_masks is None else offering_masks
-        )
+        crn_map = offerings_by_crn if offerings_by_crn is not None else {o.crn: o for o in catalog}
+        self.offering_masks = OfferingMasks(crn_map) if offering_masks is None else offering_masks
         relevant_courses = set(request.required_course_keys).union(
             *(group.eligible_course_keys for group in request.course_choice_groups)
         )
@@ -115,7 +133,6 @@ class ScheduleSolver:
         # Extract required CRN offerings
         self.required_crn_offerings: List[Offering] = []
         if request.required_crns:
-            crn_map = offerings_by_crn or {o.crn: o for o in catalog}
             for crn in request.required_crns:
                 if crn in crn_map:
                     self.required_crn_offerings.append(crn_map[crn])
@@ -533,7 +550,7 @@ def solve_schedules(
     request: SolveRequest,
     offerings_by_course: Dict[str, List[Offering]] | None = None,
     offerings_by_crn: Dict[str, Offering] | None = None,
-    offering_masks: Dict[str, int] | None = None,
+    offering_masks: Mapping[str, int] | None = None,
 ) -> List[Schedule]:
     """
     Main entry point for schedule solving.

@@ -733,7 +733,7 @@ files = [
 
 [[package]]
 name = "njit-schedule-native"
-version = "0.1.0"
+version = "0.3.0"
 description = "Native constraint solver for NJIT Schedule Pro"
 optional = false
 python-versions = ">=3.11,<4"

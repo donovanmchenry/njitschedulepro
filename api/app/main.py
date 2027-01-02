@@ -30,7 +30,7 @@ from app.ai_parser import AIParseRequest, AIParseResponse, parse_natural_languag
 from app.catalog_sync import download_catalog
 from app.ics_export import generate_ics
 from app.models import Offering, Schedule, SolveRequest, SolveResponse
-from app.normalizer import normalize_csv, normalize_multiple_csvs
+from app.normalizer import normalize_catalog_bytes, normalize_multiple_csvs
 from app.performance import AsyncTTLCache
 from app.rmp import batch_fetch_ratings
 from app.shared_rate_limiter import (
@@ -43,8 +43,8 @@ from app.shared_rate_limiter import (
     get_usage_stats,
     record_ai_tokens,
 )
-from app.solver import build_offering_masks
-from app.solver_engine import solve_ranked_schedules
+from app.solver import OfferingMasks
+from app.solver_engine import NativeCatalog, build_native_catalog, solve_ranked_schedules
 from app.terms import schedule_term_dates
 
 load_dotenv()
@@ -54,14 +54,13 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Load the current catalog before serving traffic."""
-    global catalog, catalog_metadata
-    catalog, catalog_metadata = _load_catalog_from_disk()
     try:
-        catalog = await download_catalog('main')
-        catalog_metadata = {'loaded_at': datetime.now().isoformat(), 'offering_count': len(catalog), 'source_revision': 'main'}
+        current_catalog = await download_catalog('main')
+        metadata = {'loaded_at': datetime.now().isoformat(), 'offering_count': len(current_catalog), 'source_revision': 'main'}
+        _rebuild_catalog_indexes(current_catalog, metadata)
     except Exception:
         logger.exception('Remote catalog refresh failed; using the bundled catalog')
-    _rebuild_catalog_indexes()
+        _rebuild_catalog_indexes(*_load_catalog_from_disk())
     yield
 
 
@@ -118,7 +117,8 @@ catalog: List[Offering] = []
 catalog_metadata: Dict = {}
 catalog_by_course: Dict[str, List[Offering]] = {}
 catalog_by_crn: Dict[str, Offering] = {}
-catalog_offering_masks: Dict[str, int] = {}
+catalog_offering_masks = OfferingMasks(catalog_by_crn)
+catalog_native_index: NativeCatalog | None = None
 catalog_course_summaries: List[dict] = []
 catalog_version = "empty"
 _catalog_index_bytes = b'{"version":"empty","courses":[],"total":0}'
@@ -154,16 +154,18 @@ def _section_summary(offering: Offering) -> dict:
     }
 
 
-def _rebuild_catalog_indexes() -> None:
-    """Build immutable lookup and response structures once per catalog version."""
+def _rebuild_catalog_indexes(new_catalog: list[Offering], metadata: dict) -> None:
+    """Build and publish a catalog snapshot after all indexes are ready."""
+    global catalog, catalog_metadata
     global catalog_by_course, catalog_by_crn, catalog_offering_masks, catalog_course_summaries
     global catalog_version, _catalog_index_bytes, _catalog_index_etag
     global _catalog_subject_bytes, _catalog_subject_etags
+    global catalog_native_index
     global _solve_catalog_generation
 
     by_course: dict[str, list[Offering]] = defaultdict(list)
     by_crn: dict[str, Offering] = {}
-    for offering in catalog:
+    for offering in new_catalog:
         by_course[offering.course_key].append(offering)
         by_crn[offering.crn] = offering
 
@@ -189,7 +191,7 @@ def _rebuild_catalog_indexes() -> None:
         )
 
     # Include section-level data so cache keys change when seats, status, or instructors change.
-    terms = sorted({offering.term for offering in catalog if offering.term})
+    terms = sorted({offering.term for offering in new_catalog if offering.term})
     digest_source = json.dumps({"terms": terms, "subjects": subjects}, sort_keys=True, separators=(",", ":")).encode()
     version = hashlib.sha256(digest_source).hexdigest()[:16]
     index_payload = {
@@ -208,17 +210,22 @@ def _rebuild_catalog_indexes() -> None:
         subject_bytes[subject] = raw
         subject_etags[subject] = f'"{hashlib.sha256(raw).hexdigest()[:16]}"'
 
+    native_index = build_native_catalog(new_catalog) if _solve_engine != "python" else None
+    masks = OfferingMasks(by_crn)
+    index_bytes = json.dumps(index_payload, separators=(",", ":")).encode()
+
+    catalog = new_catalog
+    catalog_metadata = {**metadata, "version": version, "terms": terms}
     catalog_by_course = dict(by_course)
     catalog_by_crn = by_crn
-    catalog_offering_masks = build_offering_masks(catalog)
+    catalog_offering_masks = masks
+    catalog_native_index = native_index
     catalog_course_summaries = summaries
     catalog_version = version
-    _catalog_index_bytes = json.dumps(index_payload, separators=(",", ":")).encode()
+    _catalog_index_bytes = index_bytes
     _catalog_index_etag = f'"{version}"'
     _catalog_subject_bytes = subject_bytes
     _catalog_subject_etags = subject_etags
-    catalog_metadata["version"] = version
-    catalog_metadata["terms"] = terms
     _solve_catalog_generation += 1
 
 
@@ -284,8 +291,6 @@ async def reload_catalog(x_reload_secret: Optional[str] = Header(default=None), 
     Reload the course catalog from disk without restarting the server.
     If the RELOAD_SECRET env var is set, the X-Reload-Secret header must match it.
     """
-    global catalog, catalog_metadata
-
     reload_secret = os.getenv("RELOAD_SECRET")
     if reload_secret and x_reload_secret != reload_secret:
         raise HTTPException(status_code=401, detail="Invalid or missing X-Reload-Secret header")
@@ -298,17 +303,20 @@ async def reload_catalog(x_reload_secret: Optional[str] = Header(default=None), 
         except Exception:
             logger.exception('Catalog download failed; keeping the current catalog')
             raise HTTPException(status_code=503, detail='Catalog download failed; current catalog was preserved')
-        catalog = updated_catalog
-        catalog_metadata = {'loaded_at': datetime.now().isoformat(), 'offering_count': len(catalog), 'source_revision': revision}
+        metadata = {'loaded_at': datetime.now().isoformat(), 'offering_count': len(updated_catalog), 'source_revision': revision}
     else:
-        catalog, catalog_metadata = _load_catalog_from_disk()
-    _rebuild_catalog_indexes()
+        updated_catalog, metadata = _load_catalog_from_disk()
+    try:
+        _rebuild_catalog_indexes(updated_catalog, metadata)
+    except Exception:
+        logger.exception('Catalog indexing failed; keeping the current catalog')
+        raise HTTPException(status_code=503, detail='Catalog indexing failed; current catalog was preserved')
     await _solve_cache.clear()
     await _ai_cache.clear()
     return {
         "status": "reloaded",
-        "offering_count": len(catalog),
-        "loaded_at": catalog_metadata.get("loaded_at"),
+        "offering_count": len(updated_catalog),
+        "loaded_at": metadata.get("loaded_at"),
     }
 
 
@@ -323,20 +331,12 @@ async def ingest_csv(file: UploadFile = File(...)):
     Returns:
         Status and updated catalog info
     """
-    global catalog, catalog_metadata
-
     if not file.filename.endswith(".csv"):
         raise HTTPException(status_code=400, detail="File must be a CSV")
 
     try:
-        # Save temporarily
-        temp_path = f"/tmp/{file.filename}"
         contents = await file.read()
-        with open(temp_path, "wb") as f:
-            f.write(contents)
-
-        # Normalize
-        new_offerings = normalize_csv(temp_path)
+        new_offerings, row_count = await run_in_threadpool(normalize_catalog_bytes, contents)
 
         # Publish a new catalog so in-flight solves keep their original snapshot.
         existing_crns = {o.crn for o in catalog}
@@ -345,26 +345,23 @@ async def ingest_csv(file: UploadFile = File(...)):
             if offering.crn not in existing_crns:
                 additions.append(offering)
                 existing_crns.add(offering.crn)
-        catalog = [*catalog, *additions]
+        updated_catalog = [*catalog, *additions]
         added = len(additions)
 
-        catalog_metadata = {
+        metadata = {
             "updated_at": datetime.now().isoformat(),
-            "offering_count": len(catalog),
+            "offering_count": len(updated_catalog),
         }
-        _rebuild_catalog_indexes()
+        _rebuild_catalog_indexes(updated_catalog, metadata)
         await _solve_cache.clear()
         await _ai_cache.clear()
-
-        # Clean up
-        os.remove(temp_path)
 
         return {
             "status": "success",
             "filename": file.filename,
-            "new_offerings": len(new_offerings),
+            "new_offerings": row_count,
             "added_to_catalog": added,
-            "total_catalog_size": len(catalog),
+            "total_catalog_size": len(updated_catalog),
         }
 
     except Exception as e:
@@ -537,6 +534,7 @@ async def solve(request_body: SolveRequest, request: Request, response: Response
     solve_courses = catalog_by_course
     solve_crns = catalog_by_crn
     solve_masks = catalog_offering_masks
+    solve_native_index = catalog_native_index
     cache_key = hashlib.sha256(
         f"{_solve_catalog_generation}:{request_body.model_dump_json()}".encode()
     ).hexdigest()
@@ -564,6 +562,7 @@ async def solve(request_body: SolveRequest, request: Request, response: Response
             solve_crns,
             solve_masks,
             engine=_solve_engine,
+            native_catalog=solve_native_index,
         )
     duration_ms = (_time.perf_counter() - started) * 1000
     result = SolveResponse(

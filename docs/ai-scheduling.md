@@ -6,7 +6,7 @@ course data, or decide whether a schedule is valid.
 ## Request path
 
 1. Anthropic returns `ExtractedScheduleIntent` through strict structured output.
-2. `resolve_schedule_intent` checks exact courses against the loaded term, expands
+2. The C++ intent resolver checks exact courses against the loaded term, expands
    course groups and source-backed named requirements, and reports contradictions.
 3. The UI shows the resolved intent before changing schedule state. Blocking issues
    must be corrected and rechecked.
@@ -27,9 +27,7 @@ reviewable independently of prompts and model versions.
   local development uses an in-process implementation of the same policy.
 - A configured shared store fails closed if unavailable, preventing an outage from
   silently removing the spending guardrail.
-- Operational logs record latency, token counts, confidence, and issue counts. They do
-  not record the student's description. Usage reports expose real token totals instead
-  of a fixed cost guess.
+- API responses include latency, confidence, and token counts. Shared usage statistics expose the recorded token totals.
 
 ## Failure behavior
 
@@ -43,8 +41,7 @@ reviewable independently of prompts and model versions.
 ## Evaluation
 
 The checked-in suite contains 30 adversarial descriptions with omissions, corrections,
-negations, colloquial times, degree requirements, and contradictions. It calls the same
-parser used by production and scores fields independently.
+negations, colloquial times, degree requirements, and contradictions. The Python reference evaluator calls the same provider schema and scores fields independently. The native test suite exercises the C++ catalog resolver and its response contract.
 
 ```bash
 cd api

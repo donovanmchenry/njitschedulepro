@@ -1,0 +1,1593 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NJIT Schedule Pro API",
+    "description": "Backend API for course schedule generation",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root",
+        "description": "Health check endpoint.",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reload": {
+      "post": {
+        "summary": "Reload Catalog",
+        "description": "Reload the course catalog from disk without restarting the server.\nIf the RELOAD_SECRET env var is set, the X-Reload-Secret header must match it.",
+        "operationId": "reload_catalog_reload_post",
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          },
+          {
+            "name": "x-reload-secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Reload-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ingest/csv": {
+      "post": {
+        "summary": "Ingest Csv",
+        "description": "Ingest a single CSV file and add to catalog.\n\nArgs:\n    file: CSV file upload\n\nReturns:\n    Status and updated catalog info",
+        "operationId": "ingest_csv_ingest_csv_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_csv_ingest_csv_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog": {
+      "get": {
+        "summary": "Get Catalog",
+        "description": "Get catalog of offerings with optional filtering.\n\nArgs:\n    course_key: Filter by specific course key (e.g., 'CS 100')\n    search: Search in course key or title\n    limit: Max results to return\n    offset: Pagination offset\n\nReturns:\n    List of offerings and metadata",
+        "operationId": "get_catalog_catalog_get",
+        "parameters": [
+          {
+            "name": "course_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Key"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/courses": {
+      "get": {
+        "summary": "Get Courses",
+        "description": "Return the small course index; section details are loaded by subject.",
+        "operationId": "get_courses_catalog_courses_get",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/subjects/{subject}": {
+      "get": {
+        "summary": "Get Subject Courses",
+        "description": "Return section details for one subject, cached as immutable serialized JSON.",
+        "operationId": "get_subject_courses_catalog_subjects__subject__get",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Subject"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/courses/{course_key}/sections": {
+      "get": {
+        "summary": "Get Course Sections",
+        "description": "Small API fallback for clients that cannot load the static subject chunk.",
+        "operationId": "get_course_sections_catalog_courses__course_key__sections_get",
+        "parameters": [
+          {
+            "name": "course_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/solve": {
+      "post": {
+        "summary": "Solve",
+        "description": "Generate schedules based on constraints.\n\nArgs:\n    request_body: Solve request with constraints\n    request: FastAPI request object (for rate limiting)\n\nReturns:\n    List of valid schedules",
+        "operationId": "solve_solve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/parse-schedule": {
+      "post": {
+        "summary": "Ai Parse Schedule",
+        "description": "Parse natural language schedule description into structured constraints using AI.\n\nArgs:\n    parse_request: Contains the student's schedule description\n    request: FastAPI request object (for IP address)\n\nReturns:\n    Parsed constraints and usage information",
+        "operationId": "ai_parse_schedule_ai_parse_schedule_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIParseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/usage": {
+      "get": {
+        "summary": "Get Ai Usage",
+        "description": "Get AI usage statistics for the current user.\n\nArgs:\n    request: FastAPI request object (for IP address)\n\nReturns:\n    Usage statistics",
+        "operationId": "get_ai_usage_ai_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/global-stats": {
+      "get": {
+        "summary": "Get Ai Global Stats",
+        "description": "Get global AI usage statistics (admin endpoint).\n\nReturns:\n    Global usage statistics",
+        "operationId": "get_ai_global_stats_ai_global_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/export/ics": {
+      "post": {
+        "summary": "Export Ics",
+        "description": "Export a schedule as an ICS calendar file.\n\nArgs:\n    schedule: Schedule to export\n    term_start: Term start date (YYYY-MM-DD)\n    term_end: Term end date (YYYY-MM-DD)\n\nReturns:\n    ICS file download",
+        "operationId": "export_ics_export_ics_post",
+        "parameters": [
+          {
+            "name": "term_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Term Start"
+            }
+          },
+          {
+            "name": "term_end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Term End"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schedule-Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/export/csv": {
+      "post": {
+        "summary": "Export Csv",
+        "description": "Export a schedule as a CSV file.\n\nArgs:\n    schedule: Schedule to export\n\nReturns:\n    CSV file download",
+        "operationId": "export_csv_export_csv_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schedule-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professors/ratings": {
+      "post": {
+        "summary": "Get Professor Ratings",
+        "description": "Fetch RateMyProfessor ratings for a list of instructor names.\nNever raises \u2014 returns empty dict if RMP is unreachable.",
+        "operationId": "get_professor_ratings_professors_ratings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/prerequisites/{course_key}": {
+      "get": {
+        "summary": "Get Prerequisites",
+        "description": "Fetch prerequisites for one course.",
+        "operationId": "get_prerequisites_catalog_prerequisites__course_key__get",
+        "parameters": [
+          {
+            "name": "course_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/prerequisites": {
+      "post": {
+        "summary": "Get Prerequisites Batch",
+        "description": "Fetch prerequisite information for an entire displayed schedule in one request.",
+        "operationId": "get_prerequisites_batch_catalog_prerequisites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrerequisitesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/share": {
+      "post": {
+        "summary": "Create Share",
+        "description": "Return a compact token containing the schedule's public CRNs.\n\nTokens survive API restarts because the current catalog is authoritative.",
+        "operationId": "create_share_share_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schedule-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/share/{share_id}": {
+      "get": {
+        "summary": "Get Share",
+        "description": "Rebuild a shared schedule from a URL-safe CRN token.",
+        "operationId": "get_share_share__share_id__get",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Share Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AIParseRequest": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "title": "AIParseRequest",
+        "description": "Request to interpret a natural-language schedule description."
+      },
+      "AvailabilityBlock": {
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "start_min": {
+            "type": "integer",
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start Min"
+          },
+          "end_min": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "End Min"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "start_min",
+          "end_min"
+        ],
+        "title": "AvailabilityBlock",
+        "description": "Time block when student is unavailable."
+      },
+      "Body_ingest_csv_ingest_csv_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_ingest_csv_ingest_csv_post"
+      },
+      "CourseChoiceGroup": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "eligible_course_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Eligible Course Keys"
+          },
+          "choose": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Choose"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "eligible_course_keys",
+          "choose"
+        ],
+        "title": "CourseChoiceGroup",
+        "description": "Choose a fixed number of distinct courses from an eligible set."
+      },
+      "DayOfWeek": {
+        "type": "string",
+        "enum": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri",
+          "Sat",
+          "Sun"
+        ],
+        "title": "DayOfWeek",
+        "description": "Days of the week."
+      },
+      "DeliveryMode": {
+        "type": "string",
+        "enum": [
+          "In-Person",
+          "Online",
+          "Hybrid",
+          "Async"
+        ],
+        "title": "DeliveryMode",
+        "description": "Course delivery mode."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Meeting": {
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "start_min": {
+            "type": "integer",
+            "title": "Start Min",
+            "description": "Start time in minutes from midnight (0-1439)"
+          },
+          "end_min": {
+            "type": "integer",
+            "title": "End Min",
+            "description": "End time in minutes from midnight (0-1439)"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "start_min",
+          "end_min"
+        ],
+        "title": "Meeting",
+        "description": "A single class meeting occurrence."
+      },
+      "Offering-Input": {
+        "properties": {
+          "crn": {
+            "type": "string",
+            "title": "Crn",
+            "description": "Unique Course Reference Number"
+          },
+          "course_key": {
+            "type": "string",
+            "title": "Course Key",
+            "description": "Subject + catalog number (e.g., 'ACCT 115')"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "Section identifier"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/Meeting"
+            },
+            "type": "array",
+            "title": "Meetings",
+            "description": "All meetings for this section"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "Open"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "enrolled": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrolled"
+          },
+          "instructor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructor"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/DeliveryMode",
+            "default": "In-Person"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crn",
+          "course_key",
+          "section",
+          "title"
+        ],
+        "title": "Offering",
+        "description": "A course section offering with all metadata."
+      },
+      "Offering-Output": {
+        "properties": {
+          "crn": {
+            "type": "string",
+            "title": "Crn",
+            "description": "Unique Course Reference Number"
+          },
+          "course_key": {
+            "type": "string",
+            "title": "Course Key",
+            "description": "Subject + catalog number (e.g., 'ACCT 115')"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "Section identifier"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/Meeting"
+            },
+            "type": "array",
+            "title": "Meetings",
+            "description": "All meetings for this section"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "default": "Open"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "enrolled": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrolled"
+          },
+          "instructor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructor"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/DeliveryMode",
+            "default": "In-Person"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crn",
+          "course_key",
+          "section",
+          "title"
+        ],
+        "title": "Offering",
+        "description": "A course section offering with all metadata."
+      },
+      "PrerequisitesRequest": {
+        "properties": {
+          "course_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Course Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_keys"
+        ],
+        "title": "PrerequisitesRequest"
+      },
+      "RatingsRequest": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names"
+        ],
+        "title": "RatingsRequest"
+      },
+      "Schedule-Input": {
+        "properties": {
+          "offerings": {
+            "items": {
+              "$ref": "#/components/schemas/Offering-Input"
+            },
+            "type": "array",
+            "title": "Offerings"
+          },
+          "total_credits": {
+            "type": "number",
+            "title": "Total Credits"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Lower is better; primary: gaps, instructor prefs, etc."
+          }
+        },
+        "type": "object",
+        "required": [
+          "offerings",
+          "total_credits",
+          "score"
+        ],
+        "title": "Schedule",
+        "description": "A generated schedule with offerings and metadata."
+      },
+      "Schedule-Output": {
+        "properties": {
+          "offerings": {
+            "items": {
+              "$ref": "#/components/schemas/Offering-Output"
+            },
+            "type": "array",
+            "title": "Offerings"
+          },
+          "total_credits": {
+            "type": "number",
+            "title": "Total Credits"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Lower is better; primary: gaps, instructor prefs, etc."
+          }
+        },
+        "type": "object",
+        "required": [
+          "offerings",
+          "total_credits",
+          "score"
+        ],
+        "title": "Schedule",
+        "description": "A generated schedule with offerings and metadata."
+      },
+      "ScheduleFilters": {
+        "properties": {
+          "status": {
+            "items": {
+              "$ref": "#/components/schemas/Status"
+            },
+            "type": "array",
+            "title": "Status"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeliveryMode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery"
+          },
+          "preferred_delivery": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeliveryMode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Delivery"
+          },
+          "campus_include": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Include"
+          },
+          "campus_exclude": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campus Exclude"
+          },
+          "avoid_instructors": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Instructors"
+          },
+          "prefer_instructors": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefer Instructors"
+          },
+          "earliest_start": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMaximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest Start"
+          },
+          "latest_end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest End"
+          },
+          "preferred_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Time"
+          },
+          "max_gap_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Gap Min"
+          },
+          "include_honors": {
+            "type": "boolean",
+            "title": "Include Honors",
+            "description": "Include honors sections",
+            "default": true
+          },
+          "include_non_honors": {
+            "type": "boolean",
+            "title": "Include Non Honors",
+            "description": "Include non-honors sections",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ScheduleFilters",
+        "description": "Optional filters for schedule generation."
+      },
+      "SolveRequest": {
+        "properties": {
+          "term": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "required_course_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Course Keys"
+          },
+          "course_choice_groups": {
+            "items": {
+              "$ref": "#/components/schemas/CourseChoiceGroup"
+            },
+            "type": "array",
+            "title": "Course Choice Groups"
+          },
+          "optional_course_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optional Course Keys"
+          },
+          "required_crns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Crns",
+            "description": "Specific CRNs that must be included in the schedule"
+          },
+          "preferred_professors": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Preferred Professors",
+            "description": "Map of course_key to list of preferred professor names"
+          },
+          "min_credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Credits"
+          },
+          "max_credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Credits"
+          },
+          "unavailable": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityBlock"
+            },
+            "type": "array",
+            "title": "Unavailable"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ScheduleFilters"
+          },
+          "max_results": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Max Results",
+            "default": 500
+          }
+        },
+        "type": "object",
+        "title": "SolveRequest",
+        "description": "Request to generate schedules."
+      },
+      "SolveResponse": {
+        "properties": {
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/Schedule-Output"
+            },
+            "type": "array",
+            "title": "Schedules"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "catalog_course_count": {
+            "type": "integer",
+            "title": "Catalog Course Count"
+          },
+          "catalog_section_count": {
+            "type": "integer",
+            "title": "Catalog Section Count"
+          },
+          "search_complete": {
+            "type": "boolean",
+            "title": "Search Complete",
+            "default": true
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "native",
+              "python"
+            ],
+            "title": "Engine",
+            "default": "python"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schedules",
+          "count",
+          "catalog_course_count",
+          "catalog_section_count"
+        ],
+        "title": "SolveResponse",
+        "description": "Response from schedule generation."
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "Open",
+          "Closed",
+          "Waitlist"
+        ],
+        "title": "Status",
+        "description": "Course section status."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

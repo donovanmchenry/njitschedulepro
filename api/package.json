@@ -1,12 +1,13 @@
 {
   "name": "njit-schedule-pro-api",
   "version": "1.0.0",
-  "description": "FastAPI backend for NJIT Schedule Pro",
+  "description": "C++ API and catalog tools for NJIT Schedule Pro",
   "private": true,
   "scripts": {
-    "dev": "poetry run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
-    "start": "poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000",
-    "build": "poetry run python -m compileall -q app",
+    "dev": "pnpm run build && pnpm run start",
+    "start": "./build/service/service/njit_schedule_api",
+    "build": "cmake -S native -B build/service -DCMAKE_BUILD_TYPE=Release -DSCHEDULER_BUILD_SERVICE=ON -DSCHEDULER_BUILD_PYTHON=OFF && cmake --build build/service --parallel 2",
+    "test:native": "ctest --test-dir build/service --output-on-failure",
     "test": "poetry run pytest",
     "test:coverage": "poetry run pytest --cov=app --cov-report=html",
     "lint": "poetry run ruff check app tests",

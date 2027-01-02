@@ -1,11 +1,21 @@
 """CSV normalization for NJIT course schedules."""
 
-import re
-from typing import Dict, List, Optional
+from __future__ import annotations
 
-import pandas as pd
+import re
+from io import BytesIO
+from pathlib import Path
+from typing import TYPE_CHECKING, Dict, List, Optional
+
+from pydantic import TypeAdapter
 
 from app.models import DayOfWeek, DeliveryMode, Meeting, Offering, Status
+from app.solver_engine import _native_solver
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+_offering_list = TypeAdapter(list[Offering])
 
 # Days parsing map
 DAY_MAP = {
@@ -191,6 +201,8 @@ def normalize_csv_row(row: pd.Series) -> Optional[Offering]:
     Returns:
         Offering object, or None if row is invalid/unparseable
     """
+    import pandas as pd
+
     try:
         # Extract basic fields
         crn = str(row.get("CRN", "")).strip()
@@ -275,20 +287,22 @@ def normalize_csv_row(row: pd.Series) -> Optional[Offering]:
         return None
 
 
-def normalize_csv(file_path: str) -> List[Offering]:
+def _normalize_csv(source: str | BytesIO) -> List[Offering]:
     """
     Read and normalize a single CSV file.
 
     Args:
-        file_path: Path to CSV file
+        source: CSV path or in-memory data
 
     Returns:
         List of Offering objects
     """
+    import pandas as pd
+
     try:
-        df = pd.read_csv(file_path)
+        df = pd.read_csv(source)
     except Exception as e:
-        print(f"Error reading CSV {file_path}: {e}")
+        print(f"Error reading CSV: {e}")
         return []
 
     offerings = []
@@ -298,6 +312,36 @@ def normalize_csv(file_path: str) -> List[Offering]:
             offerings.append(offering)
 
     return offerings
+
+
+def _try_native_csv(inputs: list[bytes], merge: bool) -> tuple[list[Offering], int] | None:
+    parse = getattr(_native_solver, "normalize_catalog", None)
+    if parse is None:
+        return None
+    try:
+        result = parse(inputs, merge)
+        if result is not None:
+            offerings, count = result
+            return _offering_list.validate_python(offerings), count
+    except (UnicodeError, ValueError):
+        pass
+    return None
+
+
+def normalize_catalog_bytes(contents: bytes, *, merge: bool = True) -> tuple[list[Offering], int]:
+    """Normalize an upload or snapshot, returning the number of valid source rows."""
+    native = _try_native_csv([contents], merge)
+    if native is not None:
+        return native
+    rows = _normalize_csv(BytesIO(contents))
+    return (merge_offerings_by_crn(rows) if merge else rows), len(rows)
+
+
+def normalize_csv(file_path: str) -> list[Offering]:
+    try:
+        return normalize_catalog_bytes(Path(file_path).read_bytes(), merge=False)[0]
+    except OSError:
+        return _normalize_csv(file_path)
 
 
 def deduplicate_offerings(offerings: List[Offering]) -> List[Offering]:
@@ -379,10 +423,16 @@ def normalize_multiple_csvs(file_paths: List[str]) -> List[Offering]:
     Returns:
         Combined and deduplicated list of offerings
     """
+    try:
+        native = _try_native_csv([Path(path).read_bytes() for path in file_paths], merge=True)
+        if native is not None:
+            return native[0]
+    except OSError:
+        pass
     all_offerings = []
 
     for path in file_paths:
-        offerings = normalize_csv(path)
+        offerings = _normalize_csv(path)
         all_offerings.extend(offerings)
 
     # Merge offerings with same CRN (sections with multiple meeting times)

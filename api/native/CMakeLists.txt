@@ -5,7 +5,7 @@ option(SCHEDULER_BUILD_PYTHON "Build the pybind11 extension" ON)
 option(SCHEDULER_SANITIZERS "Enable address and undefined-behavior sanitizers" OFF)
 set(SCHEDULER_INSTALL_DIR app CACHE STRING "Python extension install path")
 
-add_library(scheduler STATIC solver.cpp)
+add_library(scheduler STATIC solver.cpp catalog.cpp ingest.cpp)
 target_compile_features(scheduler PUBLIC cxx_std_20)
 set_target_properties(scheduler PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 
@@ -39,4 +39,9 @@ if(BUILD_TESTING)
     add_executable(scheduler_tests tests.cpp)
     target_link_libraries(scheduler_tests PRIVATE scheduler)
     add_test(NAME scheduler_tests COMMAND scheduler_tests)
+endif()
+
+option(SCHEDULER_BUILD_SERVICE "Build the standalone C++ API and scraper" OFF)
+if(SCHEDULER_BUILD_SERVICE)
+    add_subdirectory(service)
 endif()

@@ -1,0 +1,275 @@
+{
+  "system": "You extract scheduling intent from an NJIT student's description.\n\nThe API constrains your response to a JSON schema. Fill every field.\n\nRules:\n- Exact courses belong in courses, normalized as \"SUBJ ###\".\n- A negated course belongs only in excluded_courses.\n- If the student corrects a course, keep only the corrected course.\n- Requirements such as \"two CS electives 300 or above\" belong in course_groups.\n- Never turn a level requirement into fake courses such as \"CS 300\" or \"CS 300+\".\n- \"Computing Literacy\" or \"Computing Literacy GER\" maps to named requirement\n  computing_literacy_ger. Do not choose an arbitrary course for it.\n- A broad topic without course numbers or a supported named requirement, such as\n  \"cybersecurity stuff\", belongs in unresolved_requests. Do not invent courses.\n- Valid days are Mon, Tue, Wed, Thu, Fri, Sat, and Sun.\n- Times are minutes from midnight. A full unavailable day is 0 through 1440.\n- In ordinary student schedule language, bare hours 1 through 7 mean PM unless the\n  student says AM, morning, or overnight. Thus \"2 to 6\" is 840 through 1080,\n  \"after 4\" starts at 960, and \"before 1\" ends at 780.\n- Bare hours 8 through 11 mean AM unless the surrounding text says PM or evening.\n- \"Noon\" is 720 and \"midnight\" is 0.\n- \"Only\", \"must\", \"nothing\", \"no classes\", and \"can't\" indicate required constraints.\n- \"Prefer\", \"would like\", \"if possible\", and \"I guess\" indicate preferred constraints.\n- Use required for an unqualified delivery request such as \"online only\".\n- time_preference is morning, afternoon, evening, or null.\n- delivery_preference is In-Person, Online, Hybrid, Async, or null.\n- If a preference value is null, its strength must also be null.\n- Preserve contradictory statements instead of silently fixing them. Deterministic code\n  will identify conflicts for the student.\n- confidence is high, medium, or low based on how clearly the text maps to this schema.\n",
+  "schema": {
+    "$defs": {
+      "ConstraintStrength": {
+        "type": "string",
+        "enum": [
+          "required",
+          "preferred"
+        ],
+        "description": "Whether a student stated a hard limit or a ranking preference.",
+        "title": "ConstraintStrength"
+      },
+      "DayOfWeek": {
+        "type": "string",
+        "enum": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri",
+          "Sat",
+          "Sun"
+        ],
+        "description": "Days of the week.",
+        "title": "DayOfWeek"
+      },
+      "DeliveryMode": {
+        "type": "string",
+        "enum": [
+          "In-Person",
+          "Online",
+          "Hybrid",
+          "Async"
+        ],
+        "description": "Course delivery mode.",
+        "title": "DeliveryMode"
+      },
+      "ExtractedCourseGroup": {
+        "type": "object",
+        "description": "A model-extracted request to choose courses matching a level rule.",
+        "title": "ExtractedCourseGroup",
+        "properties": {
+          "departments": {
+            "type": "array",
+            "title": "Departments",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "{maxItems: 8}"
+          },
+          "minimum_level": {
+            "type": "integer",
+            "title": "Minimum Level",
+            "description": "{maximum: 9999, minimum: 0}"
+          },
+          "course_count": {
+            "type": "integer",
+            "title": "Course Count",
+            "description": "{maximum: 8, minimum: 1}"
+          },
+          "source_text": {
+            "type": "string",
+            "title": "Source Text",
+            "description": "{maxLength: 300}"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "departments",
+          "minimum_level",
+          "course_count",
+          "source_text"
+        ]
+      },
+      "ExtractedNamedRequirement": {
+        "type": "object",
+        "description": "A model-extracted reference to a curated NJIT requirement.",
+        "title": "ExtractedNamedRequirement",
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "title": "Requirement Id",
+            "description": "{const: computing_literacy_ger}"
+          },
+          "course_count": {
+            "type": "integer",
+            "title": "Course Count",
+            "description": "{maximum: 8, minimum: 1}"
+          },
+          "source_text": {
+            "type": "string",
+            "title": "Source Text",
+            "description": "{maxLength: 300}"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "course_count",
+          "source_text"
+        ]
+      },
+      "ParsedAvailabilityBlock": {
+        "type": "object",
+        "description": "A validated unavailable period extracted from the user's description.",
+        "title": "ParsedAvailabilityBlock",
+        "properties": {
+          "day": {
+            "$ref": "#/$defs/DayOfWeek"
+          },
+          "start_min": {
+            "type": "integer",
+            "title": "Start Min",
+            "description": "{exclusiveMaximum: 1440, minimum: 0}"
+          },
+          "end_min": {
+            "type": "integer",
+            "title": "End Min",
+            "description": "{maximum: 1440, minimum: 1}"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "day",
+          "start_min",
+          "end_min"
+        ]
+      }
+    },
+    "type": "object",
+    "description": "Strict single-call output expected from the language model.",
+    "title": "ExtractedScheduleIntent",
+    "properties": {
+      "courses": {
+        "type": "array",
+        "title": "Courses",
+        "items": {
+          "type": "string"
+        }
+      },
+      "excluded_courses": {
+        "type": "array",
+        "title": "Excluded Courses",
+        "items": {
+          "type": "string"
+        }
+      },
+      "course_groups": {
+        "type": "array",
+        "title": "Course Groups",
+        "items": {
+          "$ref": "#/$defs/ExtractedCourseGroup"
+        }
+      },
+      "named_requirements": {
+        "type": "array",
+        "title": "Named Requirements",
+        "items": {
+          "$ref": "#/$defs/ExtractedNamedRequirement"
+        }
+      },
+      "unavailable_blocks": {
+        "type": "array",
+        "title": "Unavailable Blocks",
+        "items": {
+          "$ref": "#/$defs/ParsedAvailabilityBlock"
+        }
+      },
+      "min_credits": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "description": "{maximum: 30, minimum: 0}"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Min Credits"
+      },
+      "max_credits": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "description": "{maximum: 30, minimum: 0}"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Max Credits"
+      },
+      "time_preference": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Time Preference"
+      },
+      "time_preference_strength": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ConstraintStrength"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "delivery_preference": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DeliveryMode"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "delivery_preference_strength": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ConstraintStrength"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "unresolved_requests": {
+        "type": "array",
+        "title": "Unresolved Requests",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "title": "Confidence"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "courses",
+      "excluded_courses",
+      "course_groups",
+      "named_requirements",
+      "unavailable_blocks",
+      "min_credits",
+      "max_credits",
+      "time_preference",
+      "time_preference_strength",
+      "delivery_preference",
+      "delivery_preference_strength",
+      "unresolved_requests",
+      "confidence"
+    ]
+  }
+}

@@ -10,18 +10,9 @@
 #include <utility>
 
 namespace scheduler {
-namespace {
 
-constexpr int word_bits = 64;
-using Occupancy = std::array<std::uint64_t, (minutes_per_week + word_bits - 1) / word_bits>;
-
-struct Word {
-    std::size_t index;
-    std::uint64_t mask;
-};
-
-std::vector<Word> meeting_words(const std::vector<Meeting>& meetings) {
-    Occupancy words{};
+WeekMask meeting_mask(const std::vector<Meeting>& meetings) {
+    WeekMask words{};
     for (const auto& [start, end] : meetings) {
         if (start < 0 || start >= minutes_per_week || end < start || end > minutes_per_week ||
             end > (start / minutes_per_day + 1) * minutes_per_day) {
@@ -34,15 +25,32 @@ std::vector<Word> meeting_words(const std::vector<Meeting>& meetings) {
             minute += width;
         }
     }
+    return words;
+}
 
-    std::vector<Word> sparse;
-    for (std::size_t index = 0; index < words.size(); ++index) {
-        if (words[index] != 0) {
-            sparse.push_back({index, words[index]});
+Section::Section(std::vector<Meeting> meetings, double credits, double seats, int crn_remainder)
+    : meetings(std::move(meetings)), credits(credits), seats(seats), crn_remainder(crn_remainder) {
+    if (this->meetings.empty()) {
+        return;
+    }
+    const auto mask = meeting_mask(this->meetings);
+    for (std::size_t index = 0; index < mask.size(); ++index) {
+        if (mask[index] != 0) {
+            words.push_back({index, mask[index]});
         }
     }
-    return sparse;
 }
+
+bool Section::overlaps(const WeekMask& occupied) const {
+    for (const auto& [index, mask] : words) {
+        if ((occupied[index] & mask) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+namespace {
 
 struct Score {
     double credits = 0;
@@ -52,13 +60,13 @@ struct Score {
     double outside_minutes = 0;
     int crn_remainder = 0;
 
-    Score with(const Section& section) const {
+    Score with(const Section& section, const Candidate& candidate) const {
         return {
             credits + section.credits,
-            instructor_bonus + section.instructor_bonus,
+            instructor_bonus + candidate.instructor_bonus,
             seats + section.seats,
-            delivery_bonus + section.delivery_bonus,
-            outside_minutes + section.outside_minutes,
+            delivery_bonus + candidate.delivery_bonus,
+            outside_minutes + candidate.outside_minutes,
             (crn_remainder + section.crn_remainder) % 1000,
         };
     }
@@ -81,12 +89,8 @@ struct CreditBounds {
 
 class Search {
 public:
-    explicit Search(const Request& request)
-        : request(request), used_courses(request.courses.size()), courses(request.required) {
-        section_words.reserve(request.sections.size());
-        for (const auto& section : request.sections) {
-            section_words.push_back(meeting_words(section.meetings));
-        }
+    Search(const std::vector<Section>& sections, const Request& request)
+        : sections(sections), request(request), used_courses(request.courses.size()), courses(request.required) {
         for (CourseId course : courses) {
             used_courses.at(course) = true;
         }
@@ -96,14 +100,15 @@ public:
         if (request.max_results == 0) {
             return result;
         }
-        for (SectionId id : request.pinned) {
-            if (conflicts(id)) {
+        for (const auto& candidate : request.pinned) {
+            const SectionId id = candidate.id;
+            if (sections.at(id).overlaps(occupied)) {
                 return result;
             }
             toggle(id);
             current.push_back(id);
-            pinned_score = pinned_score.with(request.sections.at(id));
-            pinned_abs_credits += std::abs(request.sections.at(id).credits);
+            pinned_score = pinned_score.with(sections.at(id), candidate);
+            pinned_abs_credits += std::abs(sections.at(id).credits);
         }
         choose_group(0);
 
@@ -119,10 +124,10 @@ public:
 private:
     static constexpr std::size_t max_search_depth = 512;
 
+    const std::vector<Section>& sections;
     const Request& request;
     Result result;
-    Occupancy occupied{};
-    std::vector<std::vector<Word>> section_words;
+    WeekMask occupied{};
     std::vector<bool> used_courses;
     std::vector<CourseId> courses;
     std::vector<SectionId> current;
@@ -146,18 +151,9 @@ private:
         return true;
     }
 
-    bool conflicts(SectionId id) const {
-        for (const auto& [index, mask] : section_words.at(id)) {
-            if ((occupied[index] & mask) != 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     void toggle(SectionId id) {
         // The section was checked for overlap before insertion, so XOR also undoes it.
-        for (const auto& [index, mask] : section_words.at(id)) {
+        for (const auto& [index, mask] : sections.at(id).words) {
             occupied[index] ^= mask;
         }
     }
@@ -207,13 +203,15 @@ private:
         remaining_credits.assign(ordered_courses.size() + 1, {});
         if (request.min_credits || request.max_credits) {
             for (std::size_t index = ordered_courses.size(); index > 0; --index) {
-                const auto& sections = request.courses.at(ordered_courses[index - 1]);
-                if (sections.empty()) {
+                const auto& candidates = request.courses.at(ordered_courses[index - 1]);
+                if (candidates.empty()) {
                     return;
                 }
-                const auto credit = [this](SectionId id) { return request.sections.at(id).credits; };
+                const auto credit = [this](const Candidate& candidate) {
+                    return sections.at(candidate.id).credits;
+                };
                 const auto [low, high] = std::minmax_element(
-                    sections.begin(), sections.end(), [&](auto a, auto b) { return credit(a) < credit(b); });
+                    candidates.begin(), candidates.end(), [&](const auto& a, const auto& b) { return credit(a) < credit(b); });
                 const double minimum = credit(*low);
                 const double maximum = credit(*high);
                 const auto& suffix = remaining_credits[index];
@@ -245,16 +243,17 @@ private:
             return;
         }
 
-        for (SectionId id : request.courses.at(ordered_courses[index])) {
+        for (const auto& candidate : request.courses.at(ordered_courses[index])) {
+            const SectionId id = candidate.id;
             if (!visit()) {
                 return;
             }
-            if (conflicts(id)) {
+            if (sections.at(id).overlaps(occupied)) {
                 continue;
             }
             toggle(id);
             current.push_back(id);
-            place_section(index + 1, score.with(request.sections.at(id)));
+            place_section(index + 1, score.with(sections.at(id), candidate));
             current.pop_back();
             toggle(id);
             if (!result.complete) {
@@ -271,7 +270,7 @@ private:
 
         meetings.clear();
         for (SectionId id : current) {
-            const auto& section_meetings = request.sections.at(id).meetings;
+            const auto& section_meetings = sections.at(id).meetings;
             meetings.insert(meetings.end(), section_meetings.begin(), section_meetings.end());
         }
         std::sort(meetings.begin(), meetings.end());
@@ -320,7 +319,7 @@ private:
     }
 
 public:
-    static Result solve(const Request& request) {
+    static Result solve(const std::vector<Section>& sections, const Request& request) {
         // Bound recursion independently of the candidate budget. Each group adds a
         // stack frame in addition to the course choices it makes.
         std::size_t depth = request.required.size();
@@ -333,14 +332,14 @@ public:
         if (depth > max_search_depth) {
             return {{}, 0, false};
         }
-        return Search(request).run();
+        return Search(sections, request).run();
     }
 };
 
 }  // namespace
 
-Result solve(const Request& request) {
-    return Search::solve(request);
+Result solve(const std::vector<Section>& sections, const Request& request) {
+    return Search::solve(sections, request);
 }
 
 }  // namespace scheduler

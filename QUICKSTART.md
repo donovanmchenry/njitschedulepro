@@ -17,10 +17,12 @@ The application will automatically load all CSV files from the `courseschedules/
 ## Option 2: Local Development
 
 ### Backend
+
+Install the native build dependencies listed in [the README](README.md#backend-setup), then start the C++ API.
+
 ```bash
 cd api
-poetry install
-poetry run uvicorn app.main:app --reload --port 8000
+pnpm run dev
 ```
 
 ### Frontend (in a new terminal)
@@ -40,27 +42,7 @@ Access at http://localhost:3000
 
 **If using local development:**
 
-1. **Install Poetry (Python package manager)**
-   ```bash
-   curl -sSL https://install.python-poetry.org | python3 -
-   ```
-
-2. **Install pnpm (Node package manager)**
-   ```bash
-   npm install -g pnpm
-   ```
-
-3. **Install API dependencies**
-   ```bash
-   cd api
-   poetry install
-   ```
-
-4. **Install Web dependencies**
-   ```bash
-   cd web
-   pnpm install
-   ```
+Install Node.js and pnpm for the frontend. Install CMake, a C++20 compiler, and the native libraries before building the API. Poetry is used for the Python reference and tests.
 
 ## Using the Application
 
@@ -70,7 +52,6 @@ Access at http://localhost:3000
 
 2. **Set Availability**
    - Add time blocks when you're unavailable
-   - Adjust near-miss tolerance if you want flexible scheduling
 
 3. **Configure Filters**
    - Choose section status (Open, Waitlist, Closed)
@@ -79,7 +60,7 @@ Access at http://localhost:3000
 
 4. **Generate Schedules**
    - Click "Generate Schedules"
-   - Browse all valid options
+   - Browse the highest-ranked schedules found
    - View on calendar grid
 
 5. **Export**
@@ -91,6 +72,8 @@ Access at http://localhost:3000
 ### Test Backend
 ```bash
 cd api
+ctest --test-dir build/service --output-on-failure
+poetry install --no-root
 poetry run pytest
 ```
 
@@ -109,7 +92,7 @@ If ports 3000 or 8000 are in use, modify `docker-compose.yml` or run on differen
 ```bash
 # Backend
 cd api
-poetry run uvicorn app.main:app --reload --port 8001
+PORT=8001 pnpm run start
 
 # Frontend
 cd web
@@ -129,15 +112,13 @@ pnpm dev -p 3001
 ## Development Tips
 
 ### Hot Reload
-Both frontend and backend support hot reload:
-- Backend: Changes to `app/` auto-reload
-- Frontend: Changes to `src/` auto-reload
+The frontend reloads changes to `src/`. Rebuild and restart the C++ service after changing `api/native/`.
 
 ### API Documentation
 Visit http://localhost:8000/docs for interactive API documentation (Swagger UI)
 
 ### Debugging
-- **Backend**: Add `import pdb; pdb.set_trace()` for breakpoints
+- **Backend**: Build with `-DCMAKE_BUILD_TYPE=Debug` and run the API under LLDB or GDB
 - **Frontend**: Use browser DevTools, React DevTools extension
 
 ### Code Formatting

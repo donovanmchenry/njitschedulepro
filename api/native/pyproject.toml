@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "njit-schedule-native"
-version = "0.1.0"
+version = "0.3.0"
 description = "Native constraint solver for NJIT Schedule Pro"
 requires-python = ">=3.11,<4"
 
